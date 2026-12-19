@@ -1650,6 +1650,30 @@ def main():
               and isi_index.index('id="tombol-rentang-hp"')
               < isi_index.index('id="tombol-folder-alat"')
               < isi_index.index('>📅</button>'))
+        catat("indikator CRT: rentang acuan HTF High/Low/50% + "
+              "sapuan kembali masuk, pengaturan per pengguna",
+              all(x in isi_index for x in (
+                  "daftarIndBaru('crt','CRT (Candle Range Theory)',"
+                  "'ICT'",
+                  "function bentukCRT(cs,s,x)",
+                  "{tfAcuan:240,jumlahRentang:3,tampilLabel:1,"
+                  "tampilSweep:1,",
+                  "'CRT '+namaTf+' High'",
+                  "'CRT '+namaTf+' 50%'",
+                  "'CRT '+namaTf+' Low'",
+                  "teks:'CRT Sweep High ↩'",
+                  "teks:'CRT Sweep Low ↩'",
+                  "c.h>g.h&&c.c<g.h",
+                  "c.l<g.l&&c.c>g.l",
+                  "perlu minimal 2 rentang",
+                  "timeframe acuan tidak lebih tinggi",
+                  "if(k==='tfAcuan')",
+                  "[240,'H4']",
+                  "[1440,'Daily (1D)']",
+                  "tfAcuan:'Timeframe acuan CRT'",
+                  "tampilLabel:'Tampilkan label CRT'",
+                  "tampilSweep:'Tandai sapuan CRT'",
+                  "if(teks.indexOf('CRT ')===0)return 88;")))
         isi_server = (Path(__file__).parent /
                       "server-exness.py").read_text()
         catat("server berita RSS publik cache 15 detik + cek versi",
