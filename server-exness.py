@@ -1270,9 +1270,24 @@ def gagal_terkunci(kunci):
     return 0
 
 
+BERKAS_PWA = {
+    "/manifest.webmanifest": ("manifest.webmanifest",
+                              "application/manifest+json; charset=utf-8"),
+    "/sw.js": ("sw.js", "application/javascript; charset=utf-8"),
+    "/ikon/ikon-192.png": ("ikon/ikon-192.png", "image/png"),
+    "/ikon/ikon-512.png": ("ikon/ikon-512.png", "image/png"),
+    "/ikon/ikon-maskable-512.png": ("ikon/ikon-maskable-512.png",
+                                    "image/png"),
+    "/ikon/apple-touch-icon.png": ("ikon/apple-touch-icon.png",
+                                   "image/png"),
+}
 HALAMAN_MASUK = """<!doctype html><html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Masuk — THETHINK CHART</title>
+<meta name="theme-color" content="#131722">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="ikon/ikon-192.png">
+<link rel="apple-touch-icon" href="ikon/apple-touch-icon.png">
 <style>
 *{box-sizing:border-box}body{font-family:-apple-system,sans-serif;background:#131722;
 color:#d1d4dc;margin:0;display:flex;min-height:100vh;align-items:center;
@@ -1764,6 +1779,22 @@ class Penangan(BaseHTTPRequestHandler):
                 self.kirim_html((BASE / "index.html").read_bytes())
             else:
                 self.kirim_html(HALAMAN_MASUK)
+        elif jalur in BERKAS_PWA:
+            # Berkas tampilan PWA saja (manifest/sw/ikon), daftar
+            # putih persis; tidak ada berkas lain yang bisa diambil.
+            nama, jenis = BERKAS_PWA[jalur]
+            berkas = BASE / nama
+            if not berkas.exists():
+                self.kirim_json({"galat": "tidak ada"}, 404)
+                return
+            data = berkas.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", jenis)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "public, max-age=3600")
+            self.end_headers()
+            self._tulis_berpotong(data)
         elif jalur == "/api/saya":
             nama = sesi_valid(self)
             if not nama:
