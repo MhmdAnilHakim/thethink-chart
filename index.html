@@ -3133,7 +3133,13 @@ function gambar(){
     skalaModeChart==='persen'?acuanPersen*(1+v/100):
     skalaModeChart==='indeks'?acuanPersen*v/100:v;
   let tengah,rentang;
-  if(skalaManual&&skalaModeChart==='harga'){
+  // Skala manual berlaku semua mode (harga/persen/log/indeks):
+  // tengah/rentang tersimpan dalam satuan skala tertransformasi,
+  // jadi seret atas-bawah tetap menggeser harga di mode apa pun.
+  // (Dulu hanya mode 'harga', sehingga di persen/log chart hanya
+  // bisa digeser kiri-kanan — keluhan THETHINK 2026-12-20.)
+  if(skalaManual&&isFinite(skalaManual.tengah)&&
+     isFinite(skalaManual.rentang)&&skalaManual.rentang>0){
     tengah=skalaManual.tengah;rentang=skalaManual.rentang;
   }else{
     const hiS=ubahSkala(hi),loS=ubahSkala(lo);
@@ -5928,13 +5934,17 @@ kanvas.addEventListener('pointermove',e=>{
     const g=kanvas._geometri;
     if(g&&seret.bergerak){
       if(seret.diSkala){
+        // Seret skala harga kanan = zoom vertikal terjepit.
+        const faktor=Math.max(0.02,Math.min(50,
+          Math.exp(dy*0.005)));
         skalaManual={tengah:seret.tengah,
-          rentang:seret.rentang*Math.exp(dy*0.005)};
+          rentang:seret.rentang*faktor};
       }else{
+        // Seret chart dua arah ala TradingView: dx=waktu,
+        // dy=harga (candle mengikuti jari atas-bawah).
         jendela.kanan=seret.kanan+dx/g.langkah;
-        if(Math.abs(dy)>2)
-          skalaManual={tengah:seret.tengah+
-            dy/g.plotH*seret.rentang,rentang:seret.rentang};
+        skalaManual={tengah:seret.tengah+
+          dy/g.plotH*seret.rentang,rentang:seret.rentang};
         jepitJendela();
       }
       silang=pos;gambar();
@@ -5977,6 +5987,12 @@ addEventListener('keydown',e=>{
   else if(e.key==='-')zoomTombol(1.3);
   else if(e.key==='ArrowLeft'){jendela.kanan+=5;jepitJendela();gambar();}
   else if(e.key==='ArrowRight'){jendela.kanan-=5;jepitJendela();gambar();}
+  else if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+    const g=kanvas._geometri;
+    if(g){const arah=e.key==='ArrowUp'?1:-1;
+      const dasar=skalaManual||{tengah:g.tengah,rentang:g.rentang};
+      skalaManual={tengah:dasar.tengah+arah*dasar.rentang*0.1,
+        rentang:dasar.rentang};gambar();}}
   else if(e.key==='0')resetTampilan();
   else if(e.key==='Enter'){selesaikanGambarBebas();}
   else if(e.key==='Escape'){alatAktif='kursor';
@@ -8766,7 +8782,9 @@ const TAB_ATUR_CHART=[['simbol','▥','Simbol'],
  ['peringatan','🔔','Peringatan'],['peristiwa','🗓','Peristiwa']];
 function sinkronAturChart(){
  terapkanTema();
- skalaModeChart=aturChart.skalaMode||'harga';
+ const modeBaru=aturChart.skalaMode||'harga';
+ if(modeBaru!==skalaModeChart)skalaManual=null;
+ skalaModeChart=modeBaru;
  gambar();gambarLegenda();
 }
 function mulaiDrafAturChart(){
@@ -9108,7 +9126,7 @@ let cacheKisi={},silangKisi=null,timerKisi=null;
 function selKisiBawaan(i){
  const d=SIMBOL_KISI[i%SIMBOL_KISI.length];
  return {sym:d[0],label:d[1],nama:d[2],tf:'M5',lebar:55,kanan:-4,
-  candles:[],status:'Memuat candle…'};
+  skalaManual:null,candles:[],status:'Memuat candle…'};
 }
 function pastikanSelKisi(){
  while(kisiLayout.sel.length<16)
@@ -9118,6 +9136,9 @@ function pastikanSelKisi(){
   s.sym=s.sym||d.sym;s.label=s.label||d.label;s.nama=s.nama||d.nama;
   s.tf=TF_PETA[s.tf]?s.tf:'M5';
   s.lebar=s.lebar||55;s.kanan=s.kanan===undefined?-4:s.kanan;
+  if(!(s.skalaManual&&isFinite(s.skalaManual.tengah)&&
+       isFinite(s.skalaManual.rentang)&&s.skalaManual.rentang>0))
+    s.skalaManual=null;
   if(!Array.isArray(s.candles))s.candles=[];
  });
 }
@@ -9128,7 +9149,8 @@ function keadaanKisi(){
   lebar:kisiLayout.lebar,kanan:kisiLayout.kanan,
   sinkron:Object.assign({},kisiLayout.sinkron),
   sel:kisiLayout.sel.slice(0,16).map(s=>({sym:s.sym,label:s.label,
-   nama:s.nama,tf:s.tf,lebar:s.lebar,kanan:s.kanan}))};
+   nama:s.nama,tf:s.tf,lebar:s.lebar,kanan:s.kanan,
+   skalaManual:s.skalaManual||null}))};
 }
 function simpanKisi(){
  tulisSimpan('kisi-chart-zona4',keadaanKisi());
@@ -9382,9 +9404,12 @@ function gambarSelKisi(i){
  for(let j=iAwal;j<=iAkhir;j++){
   hi=Math.max(hi,cs[j].h);lo=Math.min(lo,cs[j].l);}
  if(!isFinite(hi)){hi=cs[cs.length-1].c;lo=hi;}
- const rentang=((hi-lo)||Math.abs(hi)*0.01||1)*1.08;
- const tengah=(hi+lo)/2;
+ let rentang=((hi-lo)||Math.abs(hi)*0.01||1)*1.08;
+ let tengah=(hi+lo)/2;
+ if(s.skalaManual){tengah=s.skalaManual.tengah;
+  rentang=s.skalaManual.rentang;}
  const langkah=plotW/lebarJendela;
+ cv._geometriSel={plotW,plotH,langkah,tengah,rentang};
  const X=j=>(j-awal+0.5)*langkah;
  const Y=v=>plotH/2-(v-tengah)/rentang*plotH;
  ctx.font='10px sans-serif';
@@ -9436,10 +9461,17 @@ function gambarSelKisi(i){
 function pasangInteraksiSelKisi(cv,i){
  if(!cv)return;
  let seret=null;
+ const gambarSemua=()=>{
+  for(let j=0;j<kisiLayout.jumlah;j++)gambarSelKisi(j);};
  cv.addEventListener('pointerdown',e=>{
+  const r=cv.getBoundingClientRect(),g=cv._geometriSel;
+  const x=e.clientX-r.left,y=e.clientY-r.top;
   seret={x:e.clientX,y:e.clientY,
    kanan:kisiLayout.sinkron.waktu?kisiLayout.kanan:
-    kisiLayout.sel[i].kanan};
+    kisiLayout.sel[i].kanan,
+   diSkala:!!(g&&x>g.plotW),
+   tengah:g?g.tengah:0,rentang:g?g.rentang:1,
+   plotH:g?g.plotH:Math.max(40,r.height-18)};
   cv.setPointerCapture(e.pointerId);
  });
  cv.addEventListener('pointermove',e=>{
@@ -9449,27 +9481,52 @@ function pasangInteraksiSelKisi(cv,i){
    y:Math.max(0,Math.min(1,(e.clientY-r.top)/
     Math.max(1,r.height-18)))};
   if(seret){
-   const langkah=Math.max(1,(r.width-54)/
-    (kisiLayout.sinkron.rentang?kisiLayout.lebar:
-     kisiLayout.sel[i].lebar));
-   const kananBaru=seret.kanan+(e.clientX-seret.x)/langkah;
-   if(kisiLayout.sinkron.waktu)kisiLayout.kanan=kananBaru;
-   else kisiLayout.sel[i].kanan=kananBaru;
+   const dx=e.clientX-seret.x,dy=e.clientY-seret.y;
+   const s=kisiLayout.sel[i];
+   if(seret.diSkala){
+    const faktor=Math.max(0.02,Math.min(50,Math.exp(dy*0.005)));
+    s.skalaManual={tengah:seret.tengah,
+     rentang:seret.rentang*faktor};
+   }else{
+    const langkah=Math.max(1,(r.width-54)/
+     (kisiLayout.sinkron.rentang?kisiLayout.lebar:s.lebar));
+    const kananBaru=seret.kanan+dx/langkah;
+    if(kisiLayout.sinkron.waktu)kisiLayout.kanan=kananBaru;
+    else s.kanan=kananBaru;
+    // Seret atas-bawah menggeser harga sel ini juga.
+    s.skalaManual={tengah:seret.tengah+
+     dy/seret.plotH*seret.rentang,rentang:seret.rentang};
+   }
   }
-  for(let j=0;j<kisiLayout.jumlah;j++)gambarSelKisi(j);
+  gambarSemua();
  });
  const selesai=()=>{if(seret){seret=null;simpanKisi();}};
  cv.addEventListener('pointerup',selesai);
  cv.addEventListener('pointercancel',selesai);
+ cv.addEventListener('dblclick',e=>{
+  const r=cv.getBoundingClientRect(),g=cv._geometriSel;
+  const s=kisiLayout.sel[i];
+  if(g&&(e.clientX-r.left)>g.plotW)s.skalaManual=null;
+  else{s.skalaManual=null;s.kanan=-4;s.lebar=55;
+   if(kisiLayout.sinkron.waktu)kisiLayout.kanan=-4;
+   if(kisiLayout.sinkron.rentang)kisiLayout.lebar=55;}
+  simpanKisi();gambarSemua();
+ });
  cv.addEventListener('wheel',e=>{
   e.preventDefault();
+  const r=cv.getBoundingClientRect(),g=cv._geometriSel;
   const faktor=e.deltaY>0?1.18:1/1.18;
-  if(kisiLayout.sinkron.rentang)
+  if(g&&(e.clientX-r.left)>g.plotW){
+   const s=kisiLayout.sel[i];
+   const dasar=s.skalaManual||{tengah:g.tengah,rentang:g.rentang};
+   s.skalaManual={tengah:dasar.tengah,
+    rentang:Math.max(g.rentang*0.02,
+     Math.min(g.rentang*50,dasar.rentang*faktor))};
+  }else if(kisiLayout.sinkron.rentang)
    kisiLayout.lebar=Math.max(8,Math.min(600,kisiLayout.lebar*faktor));
   else kisiLayout.sel[i].lebar=Math.max(8,Math.min(600,
    kisiLayout.sel[i].lebar*faktor));
-  simpanKisi();
-  for(let j=0;j<kisiLayout.jumlah;j++)gambarSelKisi(j);
+  simpanKisi();gambarSemua();
  },{passive:false});
 }
 // ---------- kelola tata letak Zona 4 ----------
