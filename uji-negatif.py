@@ -274,9 +274,9 @@ def main():
         catat("Kelompok 1 kerangka: bilah atas/toolbar kiri/chart/"
               "panel kanan/rel kanan/bilah bawah",
               all(x in isi for x in (
-                  'id="bilah-atas"', 'id="toolbar-kiri"',
+                  'id="bilah-atas"',
                   'id="bungkus-chart"', 'id="panel-kanan"',
-                  'id="rel-kanan"', 'id="bilah-bawah"',
+                  'id="bilah-bawah"',
                   'id="tombol-timeframe"', 'id="menu-indikator"',
                   'id="menu-layout"', "ƒ<span class=\"label-alat\"> Indikator</span>",
                   "🔔<span class=\"label-alat\"> Alert</span>",
@@ -301,7 +301,7 @@ def main():
         catat("Kelompok 1 panel lipat HP portrait tanpa geser menyamping",
               "@media(max-width:760px)" in isi
               and "panel-tutup" in isi and "overflow-x:hidden" in isi
-              and "translateX(calc(100% + 44px))" in isi)
+              and "translateX(100%)" in isi)
         # Perbaikan penilaian visual THETHINK: zoom, geser, harga penuh.
         catat("Kelompok 1 chart zoom roda mouse + cubit + tombol, "
               "berpusat di penunjuk",
@@ -1079,17 +1079,20 @@ def main():
                   "layarPenuh()", "bagikanChart",
                   'id="tombol-lompat"', "lompatHargaTerakhir",
                   "tema-terang")))
-        rel = isi_index.split('id="rel-kanan"', 1)[1].split(
-            'id="bilah-bawah"', 1)[0]
-        urutan_rel = [rel.find(x) for x in (
-            'rel-watchlist', 'rel-alerts', 'rel-pohon',
-            'rel-copilot', 'rel-screener', 'rel-pine-screener',
-            'rel-pine-editor', 'rel-kalender', 'rel-berita',
-            'rel-notifikasi', 'rel-obrolan', 'rel-produk',
-            'rel-bantuan')]
-        catat("Zona 3 rel kanan urutan inventaris 13 panel",
-              all(x >= 0 for x in urutan_rel)
-              and urutan_rel == sorted(urutan_rel)
+        # Bar kanan dihapus (THETHINK 2026-12-20): 13 panelnya
+        # kini kartu di menu Jelajahi bagian PANEL, urutan sama.
+        seg_panel = isi_index.split(
+            "'<div class=\"bagian-halaman\">PANEL</div>'+", 1)[1].split(
+            "'<div class=\"bagian-halaman\">LAINNYA</div>'+", 1)[0]
+        urutan_panel = [seg_panel.find(x) for x in (
+            'panel-watchlist', "'alert'", "'pohon'",
+            'panel-copilot', 'panel-screener',
+            'panel-pine-screener', "'pine'", "'kalender'",
+            "'berita'", 'panel-notifikasi', 'panel-obrolan',
+            'panel-produk', "'bantuan'", 'panel-lipat')]
+        catat("Zona 3 isi bar kanan di Jelajahi urutan 13 panel",
+              all(x >= 0 for x in urutan_panel)
+              and urutan_panel == sorted(urutan_panel)
               and 'id="panel-zona3"' in isi_index
               and "renderPanelZona3" in isi_index)
         catat("Zona 3 Pohon Objek penuh + Jendela Data kursor",
@@ -1559,7 +1562,7 @@ def main():
               "Stories FXStreet/kalender filter + periksa tiap detik",
               all(x in isi_index for x in (
                   'data-tab="berita"', "bukaTabBawah('berita')",
-                  'id="rel-berita"', "bukaPanel('berita-menu')",
+                  "kartu('📰','Berita','berita')",
                   "News terkini", "Forex &amp; Emas", "Kripto",
                   "Saham &amp; Indeks", "Top Stories",
                   "News / Latest Stories", "FXStreet",
@@ -1619,6 +1622,34 @@ def main():
                   "document.body.dataset.tabBawah='jelajahi';",
                   'id="bilah-bawah"',
                   "bukaTabBawah('chart')")))
+        catat("bar kiri/kanan dihapus: folder Alat sebelah Rentang, "
+              "isi bar kanan di Jelajahi, chart memakai ruangnya",
+              'id="toolbar-kiri"' not in isi_index
+              and 'id="rel-kanan"' not in isi_index
+              and "#toolbar-kiri" not in isi_index
+              and "#rel-kanan" not in isi_index
+              and all(x in isi_index for x in (
+                  "#kerangka{display:grid;"
+                  "grid-template-columns:1fr 324px;",
+                  "#kerangka.panel-tutup{"
+                  "grid-template-columns:1fr 0}",
+                  "grid-template-columns:1fr}",
+                  'id="tombol-folder-alat"',
+                  "Folder Alat gambar",
+                  "📁 Alat ▾",
+                  "onclick=\"bukaLembarGambar()\">📁 Alat",
+                  "'<div class=\"bagian-halaman\">PANEL</div>'+",
+                  "Daftar Pantau, detail, dan berita",
+                  "'panel-watchlist'", "'panel-copilot'",
+                  "'panel-screener'", "'panel-pine-screener'",
+                  "'panel-notifikasi'", "'panel-obrolan'",
+                  "'panel-produk'", "'panel-lipat'",
+                  "aksi.startsWith('panel-')",
+                  "bukaPanel(namaPanel)",
+                  'id="lencana-notifikasi"'))
+              and isi_index.index('id="tombol-rentang-hp"')
+              < isi_index.index('id="tombol-folder-alat"')
+              < isi_index.index('>📅</button>'))
         isi_server = (Path(__file__).parent /
                       "server-exness.py").read_text()
         catat("server berita RSS publik cache 15 detik + cek versi",
