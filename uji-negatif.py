@@ -290,7 +290,7 @@ def main():
                   "tfInterval='5m'", 'id="simbol-aktif">GOLD<')))
         catat("Kelompok 1 data belum tersedia jujur + tanpa indikator "
               "pihak ketiga di menu",
-              "harga publik Yahoo Finance (tertunda)" in isi
+              "candle publik Yahoo Finance (tertunda, berlabel)" in isi
               and "candle Exness belum tersedia" in isi
               and not any(x in isi for x in (
                   "BigBeluga", "TTQ", "Milana", "MTF POI",
@@ -1510,11 +1510,25 @@ def main():
                   "encodeURIComponent(sym)",
                   "Overlay bandingan", "profilDariCandle",
                   "profil dari ", "tabIndikatorMenu!=='indikator'",
-                  "harga publik Yahoo Finance (tertunda)",
-                  "Gambar chart disimpan", "Layar penuh tidak bisa",
+                  "candle publik Yahoo Finance (tertunda, berlabel)",
+                  "Gambar chart disimpan", "tampilan penuh cadangan",
                   "Bagikan: salin teks ini"))
               and "prompt('" not in isi_index
               and "confirm('" not in isi_index)
+        catat("Corvus 21:15 simpan serial + folder hapus/combobox + "
+              "detik isi + Yahoo candle + kalender cepat + penuh cadangan",
+              all(x in isi_index for x in (
+                  "simpanServerBerjalan",
+                  "Satu kiriman pada satu waktu",
+                  "hapusDaftarKhusus", "Hapus daftar ini",
+                  "segarkanComboboxWatchlist", "pilih-watchlist",
+                  "diisi harga terakhir tiap detik",
+                  "isian awal datar dari harga terakhir",
+                  "PUBLIK_YAHOO_HALAMAN",
+                  "candle Exness belum tersedia untuk",
+                  "tidak disediakan sumber kalender ini",
+                  "penuh-cadangan", "tombol-keluar-penuh",
+                  "Layar penuh sistem ditolak browser")))
         catat("keluar mencabut sesi (saya 401, utama kembali halaman masuk)",
               kode == 200 and kode_saya == 401
               and "Sudah punya akun" in isi_utama)
