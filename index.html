@@ -37,20 +37,16 @@ button.alat.utama{background:#2962ff;color:#fff}
 .harga-besar{font-size:15px;font-weight:700;color:#26a69a;padding:0 4px}
 .jarak{flex:1;min-width:8px}
 /* ---------- kerangka utama ---------- */
-#kerangka{display:grid;grid-template-columns:52px 1fr 324px 44px;
+#kerangka{display:grid;grid-template-columns:1fr 324px;
 min-height:0}
-#kerangka.panel-tutup{grid-template-columns:52px 1fr 0 44px}
+#kerangka.panel-tutup{grid-template-columns:1fr 0}
 #kerangka.panel-tutup #panel-kanan{display:none}
-/* toolbar gambar kiri */
-#toolbar-kiri{background:#1e222d;border-right:1px solid #2a2e39;
-display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:2px;
-overflow-y:auto;scrollbar-width:none}
-#toolbar-kiri::-webkit-scrollbar{display:none}
-#toolbar-kiri button{width:40px;height:40px;background:transparent;border:0;
-border-radius:4px;color:#d1d4dc;font-size:16px;cursor:pointer;flex:none}
-#toolbar-kiri button:hover{background:#2a2e39}
-#toolbar-kiri button.aktif{background:#2a2e39;color:#2962ff}
-.garis-toolbar{width:24px;height:1px;background:#2a2e39;margin:5px 0;flex:none}
+/* THETHINK 2026-12-20: bar kiri alat gambar dihapus dari sisi
+   chart; alatnya jadi folder Alat di bilah bawah sebelah Rentang.
+   Bar kanan dihapus; isinya masuk menu Jelajahi. Chart memakai
+   ruang bekas kedua bar. */
+#tombol-folder-alat{flex:none;font-weight:700}
+#tombol-folder-alat.aktif{color:#2962ff;background:#2a2e39}
 /* chart tengah */
 #tengah{display:flex;flex-direction:column;min-width:0;min-height:0;
 background:#131722}
@@ -149,13 +145,6 @@ line-height:1.6}
 padding:12px;margin:12px}
 input{background:#131722;color:#d1d4dc;border:1px solid #363c4e;
 border-radius:4px;padding:10px;width:100%;margin:5px 0;font-family:inherit}
-/* rel ikon kanan */
-#rel-kanan{background:#1e222d;border-left:1px solid #2a2e39;
-display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:2px}
-#rel-kanan button{width:36px;height:40px;background:transparent;border:0;
-border-radius:4px;color:#d1d4dc;font-size:16px;cursor:pointer}
-#rel-kanan button:hover{background:#2a2e39}
-#rel-kanan button.aktif{background:#2a2e39;color:#2962ff}
 /* bilah bawah */
 #bilah-bawah{display:flex;align-items:center;gap:2px;padding:0 8px;
 background:#1e222d;border-top:1px solid #2a2e39;font-size:12px;
@@ -185,10 +174,10 @@ cursor:pointer;padding:0 2px}
 .label-feed.segar{color:#26a69a}.label-feed.basi{color:#f7b731}
 /* HP portrait: panel kanan jadi laci, tanpa geser menyamping */
 @media(max-width:760px){
-  #kerangka,#kerangka.panel-tutup{grid-template-columns:44px 1fr 40px}
-  #panel-kanan{position:fixed;top:48px;right:40px;bottom:28px;
-    width:min(324px,calc(100vw - 84px));z-index:25;
-    transform:translateX(calc(100% + 44px));
+  #kerangka,#kerangka.panel-tutup{grid-template-columns:1fr}
+  #panel-kanan{position:fixed;top:48px;right:0;bottom:28px;
+    width:min(324px,100vw);z-index:25;
+    transform:translateX(100%);
     transition:transform .2s ease;box-shadow:-8px 0 28px rgba(0,0,0,.5)}
   #kerangka:not(.panel-tutup) #panel-kanan{transform:translateX(0)}
   #kerangka.panel-tutup #panel-kanan{display:block}
@@ -270,8 +259,7 @@ text-align:right}
 .baris-berita{padding:9px 12px;border-bottom:1px solid #2a2e39;
 font-size:13px}
 body.tema-terang{background:#fff;color:#131722}
-body.tema-terang #bilah-atas,body.tema-terang #toolbar-kiri,
-body.tema-terang #panel-kanan,body.tema-terang #rel-kanan,
+body.tema-terang #bilah-atas,body.tema-terang #panel-kanan,
 body.tema-terang #bilah-bawah{
 background:#f0f3fa;border-color:#d6dce8}
 body.tema-terang button.alat{color:#131722}
@@ -460,7 +448,7 @@ color:#787b86;line-height:1.6}
 .kosong-favorit .hantu{font-size:64px;display:block;margin-bottom:10px}
 .kosong-favorit b{color:#fff;font-size:19px;display:block;
 margin-bottom:8px}
-#tombol-lompat{position:absolute;right:74px;bottom:64px;z-index:6;
+#tombol-lompat{position:absolute;right:12px;bottom:64px;z-index:6;
 width:40px;height:40px;border-radius:10px;border:1px solid #363c4e;
 background:#1e222d;color:#fff;font-size:18px;cursor:pointer;
 box-shadow:0 4px 16px rgba(0,0,0,.45)}
@@ -527,12 +515,9 @@ body.tema-terang .baris-watch:hover,
 body.tema-terang .baris-watch.aktif{background:#e8edf7}
 
 /* Zona 3: panel kanan + legenda chart + klik kanan */
-#rel-kanan{overflow-y:auto;scrollbar-width:none}
-#rel-kanan::-webkit-scrollbar{display:none}
-#rel-kanan button{flex:none;position:relative}
-.lencana-rel{position:absolute;top:2px;right:2px;background:#ef5350;
-color:#fff;border-radius:8px;font-size:9px;line-height:14px;
-min-width:14px;padding:0 3px}
+.lencana-rel{background:#ef5350;color:#fff;border-radius:8px;
+font-size:10px;line-height:16px;min-width:16px;padding:0 4px;
+margin-left:6px}
 #legenda-atas{pointer-events:none}
 #legenda-simbol,#legenda-paper{pointer-events:auto}
 #legenda-simbol{background:rgba(19,23,34,.78);border:1px solid #363c4e;
@@ -615,7 +600,7 @@ line-height:1.5;resize:vertical}
 .baris-bantuan b{color:#fff;display:block;margin-bottom:3px}
 @media(max-width:760px){
   /* Panel kanan menjadi lembar bawah di HP portrait. */
-  #panel-kanan{left:0;right:40px;top:auto;bottom:90px;
+  #panel-kanan{left:0;right:0;top:auto;bottom:90px;
     width:auto;max-height:min(72dvh,640px);height:min(72dvh,640px);
     border-radius:18px 18px 0 0;border-top:1px solid #363c4e;
     transform:translateY(calc(100% + 96px));
@@ -923,6 +908,10 @@ font-variant-numeric:tabular-nums}
   #tombol-rentang-hp{font-size:0!important}
   #tombol-rentang-hp::after{content:"Rentang ▾";font-size:12px}
   #tombol-rentang-hp{display:block;flex:none;font-weight:700}
+  /* folder Alat sebelah Rentang: Pergi ke tanggal disembunyikan
+     di HP supaya bilah bawah muat utuh tanpa terpotong */
+  #bilah-bawah button[title="Pergi ke tanggal"]{display:none}
+  #bilah-bawah button.alat{padding:7px 3px}
   #bilah-bawah .tf-fav-lama{display:none}
 }
 /* Bilah bawah chart hanya tampil di menu Chart (THETHINK
@@ -1060,9 +1049,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   </div>
 
   <div id="kerangka">
-    <!-- toolbar gambar kiri -->
-    <div id="toolbar-kiri" aria-label="Alat gambar"></div>
-
+    <!-- tanpa bar kiri/kanan: folder Alat di bilah bawah,
+         isi bar kanan di menu Jelajahi (THETHINK 2026-12-20) -->
     <!-- chart besar -->
     <div id="tengah">
       <div id="bungkus-chart">
@@ -1207,44 +1195,6 @@ document.addEventListener('DOMContentLoaded',()=>{
       </div>
     </div>
 
-    <!-- rel ikon kanan Zona 3: urutan inventaris TradingView -->
-    <div id="rel-kanan">
-      <button id="rel-watchlist" class="aktif"
-        title="Daftar Pantau, detail, dan berita"
-        aria-label="Daftar Pantau, detail, dan berita"
-        onclick="bukaPanel('watchlist')">☰</button>
-      <button id="rel-alerts" title="Peringatan" aria-label="Peringatan"
-        onclick="bukaPanel('alerts')">🔔</button>
-      <button id="rel-pohon" title="Pohon Objek dan Jendela Data"
-        aria-label="Pohon Objek dan Jendela Data"
-        onclick="bukaPanel('pohon')">🌲</button>
-      <button id="rel-copilot" title="AI Copilot" aria-label="AI Copilot"
-        onclick="bukaPanel('copilot')">✦</button>
-      <button id="rel-screener" title="Penyaring Saham"
-        aria-label="Penyaring Saham"
-        onclick="bukaPanel('screener')">▦</button>
-      <button id="rel-pine-screener" title="Pine Screener"
-        aria-label="Pine Screener"
-        onclick="bukaPanel('pine-screener')">🌲▦</button>
-      <button id="rel-pine-editor" title="Editor Pine"
-        aria-label="Editor Pine"
-        onclick="bukaPanel('pine-editor')">&lt;/&gt;</button>
-      <button id="rel-kalender" title="Kalender ekonomi"
-        aria-label="Kalender ekonomi"
-        onclick="bukaPanel('kalender')">🗓</button>
-      <button id="rel-berita" title="Berita" aria-label="Berita"
-        onclick="bukaPanel('berita-menu')">📰</button>
-      <button id="rel-notifikasi" title="Notifikasi"
-        aria-label="Notifikasi" onclick="bukaPanel('notifikasi')">🔔<span
-        id="lencana-notifikasi" class="lencana-rel" hidden></span></button>
-      <button id="rel-obrolan" title="Obrolan" aria-label="Obrolan"
-        onclick="bukaPanel('obrolan')">💬</button>
-      <button id="rel-produk" title="Produk" aria-label="Produk"
-        onclick="bukaPanel('produk')">▤</button>
-      <button id="rel-bantuan" title="Bantuan" aria-label="Bantuan"
-        onclick="bukaPanel('bantuan')">?</button>
-      <button title="Lipat / buka panel" onclick="lipatPanel()">⇥</button>
-    </div>
   </div>
 
   <!-- Zona 2 bilah bawah chart ala Android: simbol, timeframe,
@@ -1269,6 +1219,9 @@ document.addEventListener('DOMContentLoaded',()=>{
     <button class="alat" id="tombol-rentang-hp"
       title="Rentang Tanggal" aria-label="Rentang Tanggal"
       onclick="gambarMenuRentang();toggleMenu('menu-rentang-tanggal',this)">Rentang Tanggal ▾</button>
+    <button class="alat" id="tombol-folder-alat"
+      title="Folder Alat gambar" aria-label="Folder Alat gambar"
+      onclick="bukaLembarGambar()">📁 Alat ▾</button>
     <button class="alat" title="Pergi ke tanggal"
       aria-label="Pergi ke tanggal"
       onclick="gambarMenuPergi();toggleMenu('menu-pergi-ke',this)">📅</button>
@@ -1869,10 +1822,6 @@ function bukaPanel(nama){
  document.getElementById('panel-zona3').hidden=!zona3;
  const kartuKunci=document.getElementById('kartu-kunci');
  if(kartuKunci)kartuKunci.hidden=nama!=='watchlist';
- document.querySelectorAll('#rel-kanan button').forEach(b=>
-  b.classList.toggle('aktif',b.id==='rel-'+nama||
-   (nama==='kalender-panel'&&b.id==='rel-kalender')||
-   (['detail','berita'].includes(nama)&&b.id==='rel-watchlist')));
  if(nama==='detail')renderDetail();
  if(nama==='berita')renderBerita();
  if(nama==='kalender-panel')renderKalenderPanel();
@@ -1913,15 +1862,16 @@ const ALAT_CEPAT={'⌖':'kursor','╱':'garis-tren','─':'garis-horizontal',
 '│':'garis-vertikal','≣':'fib-retracement','⌗':'persegi','T':'teks',
 '∡':'pengukuran'};
 function gambarToolbar(){
-  document.getElementById('toolbar-kiri').innerHTML=
-    '<button title="Gambar — semua alat gambar" aria-label="Gambar"'+
-    ' onclick="bukaLembarGambar()">✎</button>'+
-    ALAT_GAMBAR.map(a=>a[0]==='—'?'<div class="garis-toolbar"></div>':
-      '<button title="'+a[1]+'" class="'+(
-      (ALAT_CEPAT[a[0]]&&ALAT_CEPAT[a[0]]===alatAktif)||
-      (a[0]==='🧲'&&magnetAktif)||(a[0]==='🔒'&&objekKunci)||
-      (a[0]==='👁'&&objekSembunyi)?'aktif':'')+
-      '" onclick="pilihAlat(\''+a[0]+'\')">'+a[0]+'</button>').join('');
+ // Bar kiri sudah dihapus: folder Alat di bilah bawah sebelah
+ // Rentang membuka lembar Gambar lengkap; tombolnya bertanda
+ // aktif bila alat gambar selain kursor sedang dipakai.
+ const b=document.getElementById('tombol-folder-alat');
+ if(!b)return;
+ const aktif=alatAktif!=='kursor'||magnetAktif||objekKunci||
+  objekSembunyi;
+ b.classList.toggle('aktif',!!aktif);
+ b.title=aktif?'Folder Alat gambar — alat aktif: '+alatAktif:
+  'Folder Alat gambar';
 }
 async function pilihAlat(a){
  if(a==='🧲'){magnetAktif=!magnetAktif;if(!magnetAktif)magnetKuat=false;}
@@ -5353,7 +5303,7 @@ async function muatKalender(){
 // kartu dari tangkapan layarnya: News terkini tab Forex & Emas /
 // Kripto / Saham & Indeks dan Latest Stories FXStreet tab kategori.
 // Kalender ekonomi filter impact/USD 7 hari WIB dipisah jadi menu
-// sendiri (tab bawah Kalender, tab panel kanan, rel 🗓, Jelajahi).
+// sendiri (tab bawah Kalender, tab panel kanan, Jelajahi).
 // Judul RSS publik
 // lewat server berlabel sumber apa adanya; tidak diklaim real-time
 // dan bukan umpan/logo TradingView. Sentuh judul = baca di sumber.
@@ -6314,7 +6264,7 @@ function gambarJam(){
 }
 
 
-// ===== Zona 2: toolbar Gambar + navigasi bawah ala Android =====
+// ===== Zona 2: folder Alat Gambar + navigasi bawah =====
 // Lembar Gambar berkategori, alat berfungsi di chart mengikuti
 // zoom/geser, objek tersimpan per pengguna+simbol, undo/redo tetap.
 // Nama alat bahasa Indonesia mengikuti tangkapan layar Android
@@ -7194,6 +7144,10 @@ function bukaTabBawah(tab){
  const lembar=document.getElementById('lembar-gambar');
  if(lembar)lembar.hidden=true;
  const halaman=document.getElementById('halaman-tab');
+ // Panel kanan hanya di menu Chart: pindah menu lain panel
+ // dilipat supaya tidak menimpa halaman tab (Jelajahi dll).
+ if(tab!=='chart')document.getElementById('kerangka')
+  .classList.add('panel-tutup');
  if(tab==='chart'){halaman.hidden=true;
   setTimeout(()=>{gambar();gambarLegenda();
    if(!candles.length&&!memuatCandle)muatRiwayat();},60);return;}
@@ -7277,6 +7231,26 @@ function renderHalamanTab(tab){
    kartu('📊','Finansial','finansial')+
    kartu('📈','Prakiraan','prakiraan')+
    kartu('🧭','Teknikal','teknikal')+'</div>'+
+   '<div class="bagian-halaman">PANEL</div>'+
+   '<div class="kisi-jelajahi dua">'+
+   kartu('☰','Daftar Pantau, detail, dan berita','panel-watchlist')+
+   kartu('🔔','Peringatan','alert')+
+   kartu('🌲','Pohon Objek dan Jendela Data','pohon')+
+   kartu('✦','AI Copilot','panel-copilot')+'</div>'+
+   '<div class="kisi-jelajahi dua" style="margin-top:10px">'+
+   kartu('▦','Penyaring Saham','panel-screener')+
+   kartu('🌲▦','Pine Screener','panel-pine-screener')+
+   kartu('</>','Editor Pine','pine')+
+   kartu('🗓','Kalender ekonomi','kalender')+'</div>'+
+   '<div class="kisi-jelajahi dua" style="margin-top:10px">'+
+   kartu('📰','Berita','berita')+
+   kartu('🔔','Notifikasi<span id="lencana-notifikasi" '+
+   'class="lencana-rel" hidden></span>','panel-notifikasi')+
+   kartu('💬','Obrolan','panel-obrolan')+
+   kartu('▤','Produk','panel-produk')+'</div>'+
+   '<div class="kisi-jelajahi dua" style="margin-top:10px">'+
+   kartu('?','Bantuan','bantuan')+
+   kartu('⇥','Lipat / buka panel','panel-lipat')+'</div>'+
    '<div class="bagian-halaman">LAINNYA</div>'+
    '<div class="kisi-jelajahi dua">'+
    kartu('💡','Publikasikan Ide','ide')+
@@ -7284,6 +7258,8 @@ function renderHalamanTab(tab){
    '<button class="baris-profil-menu" onclick='+
    '"dariJelajahi(\'bantuan\')">？ Pusat Bantuan'+
    '<span class="panah">›</span></button>';
+  if(typeof perbaruiLencanaNotifikasi==='function')
+   perbaruiLencanaNotifikasi();
  }else if(tab==='berita'){
   w.innerHTML='<h2>📰 Berita</h2>'+
    '<div class="tab-update">'+
@@ -7353,6 +7329,11 @@ function dariJelajahi(aksi){
  if(aksi==='berita'){bukaTabBawah('berita');return;}
  if(aksi==='kalender'){bukaTabBawah('kalender');return;}
  bukaTabBawah('chart');
+ if(aksi.startsWith('panel-')){
+  const namaPanel=aksi.slice('panel-'.length);
+  if(namaPanel==='lipat')lipatPanel();
+  else bukaPanel(namaPanel);
+  return;}
  const tombol=document.getElementById('tombol-menu-atas');
  if(aksi==='kisi'){gambarMenuKisi();toggleMenu('menu-kisi-layout',tombol);}
  else if(aksi==='layout'||aksi==='buka'){
@@ -9920,9 +9901,7 @@ function terapkanBahasa(){
  const judulAnalisis=document.getElementById('judul-analisis-halaman');
  if(judulAnalisis)judulAnalisis.textContent=
   (en?'Analysis · ':'Analisis · ')+labelAktif+' · '+tfNama(tfLabel);
- const menuUtama={ 'tombol-profil':en?'Profile':'Profil',
-  'rel-berita':en?'News':'Berita',
-  'rel-kalender':en?'Economic calendar':'Kalender ekonomi'};
+ const menuUtama={ 'tombol-profil':en?'Profile':'Profil'};
  Object.keys(menuUtama).forEach(id=>{
   const el=document.getElementById(id);
   if(el){el.title=menuUtama[id];el.setAttribute('aria-label',menuUtama[id]);}});
@@ -12474,7 +12453,7 @@ hitungBentukIndikator=function(){
 };
 
 langkahAman('pengaturan pengguna',muatSemuaPengguna);
-langkahAman('toolbar',gambarToolbar);
+langkahAman('folder-alat',gambarToolbar);
 langkahAman('timeframe',gambarTombolTimeframe);
 langkahAman('kepala chart',gambarKepala);
 langkahAman('pemilih simbol',gambarPemilih);
