@@ -1457,7 +1457,14 @@ function urlApi(jalur){
 const fetchAsli=window.fetch.bind(window);
 window.fetch=async function(jalur,opsi){
  const jalurStr=String(jalur);
- if(diGitHubPages()&&jalurStr.startsWith('/api/')&&!alamatManual)
+ // Alamat yang sudah terverifikasi sehat dipakai langsung: probe
+ // server.json+/api/status sebelum SETIAP panggilan membuat simpan
+ // menggantung 'menyimpan' dan batas waktu abort habis sebelum
+ // permintaan benar-benar terkirim (retest Corvus 22:29 WIB).
+ // Penemuan alamat hanya bila belum ada alamat; kegagalan fetch di
+ // bawah tetap mencari alamat terbaru lalu mengulang yang aman.
+ if(diGitHubPages()&&jalurStr.startsWith('/api/')&&!alamatManual&&
+    !alamatServer)
   await pastikanAlamatServer();
  const o=Object.assign({credentials:'include'},opsi||{});
  try{
@@ -1569,7 +1576,8 @@ function watchlistKini(){
 function simpanDaftarPantauUtama(){
  tulisSimpan('daftar-pantau-utama',daftarPantauUtama);
  gambarWatchlist();
- if(tabBawahAktif==='daftar')renderHalamanTab('daftar');}
+ if(tabBawahAktif==='daftar')renderHalamanTab('daftar');
+ return janjiKonfirmasiSimpan('daftar-pantau-utama',30000);}
 const PAIR=[['BTCUSD','btcusdt'],['BTCUSDT','btcusdt'],['ETHUSD','ethusdt'],
 ['SOLUSD','solusdt'],['XRPUSD','xrpusdt'],['XAUUSD','paxgusdt'],['XAGUSD','']];
 const BINANCE=Object.fromEntries(PAIR);
@@ -1684,14 +1692,27 @@ async function fetchBatasWaktu(jalur,opsi,batasMs){
       throw new Error('batas waktu '+Math.round(batasMs/1000)+' detik');
     throw e;
   }finally{if(timer)clearTimeout(timer);}}
+let sedangKeluar=false;
 async function keluar(){
+  if(sedangKeluar)return;sedangKeluar=true;
   if(sumberTick){sumberTick.close();sumberTick=null;}
   terhubungExness=false;
   // Kosongkan antrean simpan DULU selagi sesi masih sah: tambah/
   // hapus instrumen/folder lalu langsung Keluar tidak boleh hilang
   // karena debounce/simpan belum sampai server saat sesi dicabut.
+  // Berbatas 8 detik dan berstatus terlihat: Keluar tidak boleh
+  // tampak mati/terkunci antrean simpan tanpa akhir.
+  if(typeof tampilStatus==='function')
+    tampilStatus('Menyimpan ke server sebelum keluar…');
+  let simpanTuntas=true;
   if(typeof tungguSimpanServer==='function'){
-    try{await tungguSimpanServer(10000);}catch(e){}}
+    try{simpanTuntas=await tungguSimpanServer(8000);}catch(e){
+      simpanTuntas=false;}}
+  if(typeof tampilStatus==='function')
+    tampilStatus(simpanTuntas?
+      'Tersimpan di server — keluar…':
+      'Simpanan belum terkonfirmasi server; tetap keluar, '+
+      'data lokal tersimpan dan dicoba lagi saat masuk.');
   try{
     await fetchBatasWaktu('/api/keluar',{method:'POST',
       headers:{'Content-Type':'application/json'},body:'{}'},6000);
@@ -4411,6 +4432,30 @@ const JENIS_SINKRON=['objek-gambar','alert-harga','tata-letak',
 let antreSimpanServer={},timerSimpanServer=null,sinkronSiap=false;
 let simpanServerBerjalan=false,janjiSimpanBerjalan=null;
 let statusSimpanTeks='',timerSimpanUlang=null;
+// Konfirmasi per jenis: toast 'tersimpan' hanya sesudah server
+// menjawab ok untuk versi perubahan itu, bukan saat ditap.
+let versiSimpanJenis={},versiAntreJenis={},penungguSimpanJenis={};
+function janjiKonfirmasiSimpan(jenis,batasMs){
+ const versi=versiSimpanJenis[jenis]||0;
+ if(!sinkronSiap||!indPengguna||indPengguna==='tamu')
+  return Promise.resolve(false);
+ return new Promise((selesai,gagal)=>{
+  const penunggu={versi,selesai,gagal,
+   timer:setTimeout(()=>{
+    const daftar=penungguSimpanJenis[jenis]||[];
+    penungguSimpanJenis[jenis]=daftar.filter(p=>p!==penunggu);
+    gagal(new Error('server belum mengonfirmasi dalam '+
+     Math.round((batasMs||30000)/1000)+' detik'));},batasMs||30000)};
+  (penungguSimpanJenis[jenis]=penungguSimpanJenis[jenis]||[])
+   .push(penunggu);});}
+function konfirmasiSimpanJenis(jenis,versiKirim,ditolak){
+ const daftar=penungguSimpanJenis[jenis]||[];
+ penungguSimpanJenis[jenis]=daftar.filter(p=>{
+  if(p.versi>versiKirim)return true;
+  clearTimeout(p.timer);
+  if(ditolak)p.gagal(new Error('ditolak server: '+ditolak));
+  else p.selesai(true);
+  return false;});}
 function statusSimpan(teks){
  statusSimpanTeks=teks;
  ['status-simpan','status-simpan-pantau'].forEach(id=>{
@@ -4425,6 +4470,8 @@ function jadwalSimpanServer(jenis,nilai){
  // tambah instrumen/folder pada retest Corvus).
  try{antreSimpanServer[jenis]=JSON.parse(JSON.stringify(nilai));}
  catch(e){antreSimpanServer[jenis]=nilai;}
+ versiSimpanJenis[jenis]=(versiSimpanJenis[jenis]||0)+1;
+ versiAntreJenis[jenis]=versiSimpanJenis[jenis];
  if(!sinkronSiap||!indPengguna||indPengguna==='tamu')return;
  statusSimpan('· menyimpan…');
  clearTimeout(timerSimpanServer);
@@ -4462,6 +4509,9 @@ function kirimSimpanServer(){
 async function kirimSimpanServerDalam(){
  const data=antreSimpanServer;antreSimpanServer={};
  if(!Object.keys(data).length)return;
+ const versiKirim={};
+ Object.keys(data).forEach(k=>{
+  versiKirim[k]=versiAntreJenis[k]||0;delete versiAntreJenis[k];});
  simpanServerBerjalan=true;
  try{
   const r=await fetchBatasWaktu('/api/data-pengguna',{method:'POST',
@@ -4471,7 +4521,12 @@ async function kirimSimpanServerDalam(){
   if(!r.ok)throw new Error(d.galat||('server '+r.status));
   const ditolak=Array.isArray(d.ditolak)?d.ditolak:[];
   // Jenis ditolak tidak diantre ulang (tidak meracuni jenis lain);
-  // sisanya terbukti tersimpan di server.
+  // sisanya terbukti tersimpan di server. Penunggu toast per jenis
+  // diselesaikan hanya di sini, sesudah jawaban ok server.
+  const petaDitolak={};
+  ditolak.forEach(x=>{petaDitolak[x.jenis]=x.alasan||'ditolak';});
+  Object.keys(data).forEach(k=>
+   konfirmasiSimpanJenis(k,versiKirim[k],petaDitolak[k]));
   statusSimpan(ditolak.length?
    '· tersimpan di server, '+ditolak.length+' jenis ditolak: '+
    ditolak.map(x=>x.jenis+' ('+x.alasan+')').join(', '):
@@ -4479,7 +4534,9 @@ async function kirimSimpanServerDalam(){
  }catch(e){
   // Antre ulang hanya jenis yang belum digantikan versi lebih baru.
   Object.keys(data).forEach(k=>{
-   if(!(k in antreSimpanServer))antreSimpanServer[k]=data[k];});
+   if(!(k in antreSimpanServer)){
+    antreSimpanServer[k]=data[k];
+    versiAntreJenis[k]=versiKirim[k];}});
   statusSimpan('· tersimpan lokal, server gagal ('+
    String(e.message||e)+') — dicoba lagi otomatis');
   clearTimeout(timerSimpanUlang);
@@ -10150,29 +10207,44 @@ function gambarMenuTambahPantau(){
    (katalog.length?'337 simbol':'sedang dimuat')+'.</p>')+
   '<div class="baris-menu" onclick="document.getElementById('+
   '\'menu-tambah-pantau\').hidden=true">Tutup</div>';}
-function tambahSimbolKePantau(feed,kategori){
+async function tambahSimbolKePantau(feed,kategori){
  const label=LABEL_DARI_FEED[feed]||feed;
  const nama=namaKode(feed);
+ let janjiSimpan=null;
  if(daftarAktifZ5==='red'){
   const d=daftarPantauUtama||muatDaftarPantauUtama();
   if(!d.red.some(x=>x[0]===label))d.red.push([label,feed,nama]);
-  simpanDaftarPantauUtama();
+  janjiSimpan=simpanDaftarPantauUtama();
  }else if(daftarAktifZ5==='utama'){
   const d=daftarPantauUtama||muatDaftarPantauUtama();
   const bagian=bagianDariKategori(kategori);
   let grup=d.bagian.find(b=>b[0]===bagian);
   if(!grup){grup=[bagian,[]];d.bagian.push(grup);}
   if(!grup[1].some(x=>x[0]===label))grup[1].push([label,feed,nama]);
-  simpanDaftarPantauUtama();
+  janjiSimpan=simpanDaftarPantauUtama();
  }else{
   tambahKeDaftarKhusus(label,feed,nama);
+  janjiSimpan=janjiKonfirmasiSimpan('daftar-khusus',30000);
   renderHalamanTab('daftar');
  }
  const menuTambah=document.getElementById('menu-tambah-pantau');
  if(menuTambah)menuTambah.hidden=true;
- tampilStatus(label+' ditambah ke '+namaDaftarAktif()+
-  ' dan tersimpan di akun Anda.');
- muatHargaPublik();}
+ const namaDaftar=namaDaftarAktif();
+ tampilStatus(label+' ditambah ke '+namaDaftar+
+  ' — menyimpan ke server…');
+ muatHargaPublik();
+ // Toast tersimpan hanya sesudah server mengonfirmasi versi ini.
+ try{
+  const terkonfirmasi=await janjiSimpan;
+  tampilStatus(terkonfirmasi?
+   label+' ditambah ke '+namaDaftar+
+    ' dan tersimpan di server.':
+   label+' ditambah ke '+namaDaftar+
+    ' dan tersimpan lokal (belum masuk).');
+ }catch(e){
+  tampilStatus(label+' ditambah ke '+namaDaftar+
+   ' tapi belum terkonfirmasi server ('+
+   String(e.message||e)+') — dicoba lagi otomatis.');}}
 function hapusSimbolPantau(label){
  if(daftarAktifZ5==='utama'||daftarAktifZ5==='red'){
   const d=daftarPantauUtama||muatDaftarPantauUtama();
