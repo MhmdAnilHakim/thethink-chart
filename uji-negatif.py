@@ -1715,6 +1715,82 @@ def main():
                   "Pita EMA (8/13/21/34/55)"))
               and "poi-aoi-kom" not in isi_index
               and "def:{swing:8,poi:1,aoi:1" not in isi_index)
+        catat("indikator Setup: bias HTF + POI/AOI fresh + OB/FVG "
+              "+ sweep + MSS, entry/SL/TP1/TP2, BUY/SELL/NETRAL, "
+              "skor checklist, beku di POI, analisis saja",
+              all(x in isi_index for x in (
+                  "daftarIndBaru('setup','Setup (Entry/SL/TP)',"
+                  "'ALCHEMIST'",
+                  "function bentukSetup(cs,s,x)",
+                  "function hitungSetupIndikator(cs,s,x)",
+                  "function biasHTFSetup(cs)",
+                  "{swing:8,arahSetup:0,rrTp1:1.5,rrTp2:2,"
+                  "risikoPersen:0.5,",
+                  "equitySetup:0,kursSetup:0,tampilLabelSetup:1,",
+                  "tampilGarisSetup:1,tampilZonaSetup:1",
+                  "'Setup Entry '",
+                  "'Setup SL di luar POI/sweep '",
+                  "'Setup TP1 RR 1:'",
+                  "'Setup TP2 RR 1:'",
+                  "'Setup AOI'",
+                  "'Setup POI '",
+                  "'Setup OB'",
+                  "'Setup FVG'",
+                  "'Setup Sweep'",
+                  "'Setup MSS'",
+                  "'Setup NETRAL'",
+                  "skor '+skor+'/8'",
+                  "setup beku di POI, tidak bergeser mengikuti "
+                  "harga",
+                  "analisis saja, bukan perintah entry",
+                  "SL tertembus badan candle, setup ",
+                  "if(k==='arahSetup')",
+                  "[0,'Otomatis (ikut bias HTF)']",
+                  "[1,'Beli saja (BUY)']",
+                  "[-1,'Jual saja (SELL)']",
+                  "rrTp1:[0.5,5]",
+                  "risikoPersen:[0.01,10]",
+                  "arahSetup:'Arah setup (otomatis/beli/jual)'",
+                  "equitySetup:'Equity untuk lot (Rp, 0 = belum "
+                  "diisi)'",
+                  "if(teks.indexOf('Setup ')===0)return 92;",
+                  "setupIndikatorBeku=null;")))
+        catat("indikator Narrative: External/Internal to "
+              "External/Internal, level eksternal PDH/PDL/PWH/PWL "
+              "+ internal EQH/EQL/FVG/OB, sweep + target narasi",
+              all(x in isi_index for x in (
+                  "daftarIndBaru('narrative',"
+                  "'Narrative (External/Internal)','ICT'",
+                  "function bentukNarrative(cs,s,x)",
+                  "function hitungNarrative(cs,s,x)",
+                  "function levelHariMingguLalu(cs)",
+                  "{swing:5,swingEksternal:20,"
+                  "tampilLabelNarrative:1,",
+                  "tampilEksternal:1,tampilInternal:1,"
+                  "tampilTarget:1,",
+                  "kelas='External to External'",
+                  "kelas='Internal to Internal'",
+                  "kelas='External to Internal'",
+                  "kelas='Internal to External'",
+                  "'Narrative BSL eksternal '",
+                  "'Narrative SSL eksternal '",
+                  "'Narrative '+nama+' '",
+                  "['PDH','PDL','PWH','PWL']",
+                  "'Narrative EQH internal '",
+                  "'Narrative EQL internal '",
+                  "'Narrative OB internal'",
+                  "'Narrative FVG internal'",
+                  "'Narrative target '+n.targetNama+' '",
+                  "'Narrative: '+n.kelas",
+                  "'Narrative sweep '",
+                  "target narasi berikutnya ",
+                  "swingEksternal:[5,60]",
+                  "swingEksternal:'Panjang swing eksternal "
+                  "Narrative'",
+                  "if(teks.indexOf('Narrative')===0)return 91;",
+                  "['Narrative mendukung',!!narrative&&",
+                  "' · narrative '+narrative.kelas+",
+                  "!/^(Setup|Narrative) /.test(b.teks)")))
         isi_server = (Path(__file__).parent /
                       "server-exness.py").read_text()
         catat("server berita RSS publik cache 15 detik + cek versi",
