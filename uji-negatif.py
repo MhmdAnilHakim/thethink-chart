@@ -222,7 +222,7 @@ def main():
               and "HttpOnly" in set_cookie and "SameSite=Lax" in set_cookie
               and "Max-Age=43200" in set_cookie, set_cookie[:80])
         kode, _, _ = minta(
-            "GET", "/api/candle-publik?instrumen=EURUSD&tf=M5",
+            "GET", "/api/candle-publik?instrumen=AUDUSD&tf=M5",
             cookie=cookie_a)
         catat("candle publik instrumen tanpa sumber publik 400",
               kode == 400)
@@ -260,7 +260,7 @@ def main():
               and "belum ada tick" in isi)
         # Kelompok 1: kerangka layout acuan TradingView THETHINK.
         urutan_watch = ["'SPX','US500'", "'NDQ','USTEC'", "'DJI','US30'",
-                        "'VIX',null", "'DXY','DXY'", "'AAPL','AAPL'",
+                        "'VIX','VIX'", "'DXY','DXY'", "'AAPL','AAPL'",
                         "'TSLA','TSLA'", "'NFLX','NFLX'",
                         "'USOIL','USOIL'", "'GOLD','XAUUSD'",
                         "'SILVER','XAGUSD'", "'EURUSD','EURUSD'",
@@ -290,8 +290,8 @@ def main():
                   "tfInterval='5m'", 'id="simbol-aktif">GOLD<')))
         catat("Kelompok 1 data belum tersedia jujur + tanpa indikator "
               "pihak ketiga di menu",
-              "DATA_BELUM_TERSEDIA=['VIX','AAPL','TSLA','NFLX']" in isi
-              and "data belum tersedia" in isi
+              "harga publik Yahoo Finance (tertunda)" in isi
+              and "candle Exness belum tersedia" in isi
               and not any(x in isi for x in (
                   "BigBeluga", "TTQ", "Milana", "MTF POI",
                   "Smart Bias", "Trade Manager")))
@@ -1499,6 +1499,22 @@ def main():
                   "ambilPublik(300)", "ambilPublik(1000)",
                   ".baris-pantau .ubah-pantau{white-space:nowrap}",
                   "grid-template-columns:minmax(0,1fr) 66px 50px 54px")))
+        catat("Corvus 20:16 dialog dalam halaman + menu/keluar/detik/lot/"
+              "banding/kamera/footprint/strategi/VIX",
+              all(x in isi_index for x in (
+                  "dialog-umum", "dialogTeks", "dialogKonfirmasi",
+                  "menuBaruDibuka=Date.now();\n const menu=document."
+                  "getElementById('menu-tambah-pantau')",
+                  "vixDipulihkan", "mulaiCandleDetik",
+                  "isianSetup", "simpanIsianSetup", "Hitung lot",
+                  "encodeURIComponent(sym)",
+                  "Overlay bandingan", "profilDariCandle",
+                  "profil dari ", "tabIndikatorMenu!=='indikator'",
+                  "harga publik Yahoo Finance (tertunda)",
+                  "Gambar chart disimpan", "Layar penuh tidak bisa",
+                  "Bagikan: salin teks ini"))
+              and "prompt('" not in isi_index
+              and "confirm('" not in isi_index)
         catat("keluar mencabut sesi (saya 401, utama kembali halaman masuk)",
               kode == 200 and kode_saya == 401
               and "Sudah punya akun" in isi_utama)
