@@ -58,3 +58,15 @@ VIX/AAPL/TSLA/NFLX data belum tersedia; berita kalender ekonomi
 publik; Pine/Copilot subset rule-based; email/webhook alert belum
 ada pengirim; alamat tunnel gratis bisa berubah saat penyedia
 memutus, halaman mengambil alamat terbaru dari `server.json`.
+
+## Aplikasi Android (PWA + APK)
+- PWA: buka https://mhmdanilhakim.github.io/thethink-chart/ di Chrome
+  Android, tekan tombol "Pasang aplikasi THETHINK CHART" di halaman
+  masuk (atau menu Chrome ⋮ → "Instal aplikasi"/"Tambahkan ke layar
+  utama"). Ikon THETHINK CHART muncul di layar utama, terbuka layar
+  penuh. Login dulu tetap berlaku; data dari server HP lewat alamat
+  tetap Funnel di `server.json`. Service worker (`sw.js`) hanya
+  meng-cache tampilan, tidak pernah data/API.
+- APK pembungkus WebView: sumber di `app-android/`; APK memuat
+  https://thethink-chart.finch-ghoul.ts.net/ langsung (satu asal,
+  cookie sesi jalan). Tidak ada kunci di dalam APK.
