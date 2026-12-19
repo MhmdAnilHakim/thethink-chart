@@ -1496,9 +1496,19 @@ def main():
                   "belum rilis", "Tidak ada berita terjadwal",
                   "cadangan, menyegarkan Exness",
                   "cadangan, Exness:", "labelSumberCandle",
-                  "ambilPublik(300)", "ambilPublik(1000)",
+                  "ambilPublik(1000)", "fetchBatasWaktu",
+                  "tungguSimpanServer(8000)", "pagehide",
                   ".baris-pantau .ubah-pantau{white-space:nowrap}",
                   "grid-template-columns:minmax(0,1fr) 66px 50px 54px")))
+        catat("Corvus 22:29 simpan terkonfirmasi + tanpa probe tiap "
+              "panggilan + Keluar berbatas",
+              all(x in isi_index for x in (
+                  "janjiKonfirmasiSimpan", "konfirmasiSimpanJenis",
+                  "tersimpan di server.'", "menyimpan ke server…",
+                  "!alamatManual&&\n    !alamatServer",
+                  "Menyimpan ke server sebelum keluar",
+                  "sedangKeluar"))
+              and "namaDaftarAktif()+\n  ' dan tersimpan" not in isi_index)
         catat("Corvus 20:16 dialog dalam halaman + menu/keluar/detik/lot/"
               "banding/kamera/footprint/strategi/VIX",
               all(x in isi_index for x in (
@@ -1529,6 +1539,17 @@ def main():
                   "tidak disediakan sumber kalender ini",
                   "penuh-cadangan", "tombol-keluar-penuh",
                   "Layar penuh sistem ditolak browser")))
+        catat("seam tunnel berganti: POST gagal tandai tidak sehat + "
+              "penemuan latar tanpa ulang POST + antrean ke alamat baru",
+              all(x in isi_index for x in (
+                  "alamatGagalJaringan", "tandaiAlamatTidakSehat",
+                  "POST tidak\n// diulang di pembungkus fetch",
+                  "[502,503,504].includes(r.status)",
+                  "alamat server dicari ulang, dicoba lagi ke alamat "
+                  "baru otomatis",
+                  "tunggu penemuan alamat latar",
+                  "alamatGagalJaringan=false"))
+              and isi_index.count("tandaiAlamatTidakSehat()") >= 2)
         catat("keluar mencabut sesi (saya 401, utama kembali halaman masuk)",
               kode == 200 and kode_saya == 401
               and "Sudah punya akun" in isi_utama)
