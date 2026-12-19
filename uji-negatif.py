@@ -1733,15 +1733,15 @@ def main():
                   "'Setup TP1 RR 1:'",
                   "'Setup TP2 RR 1:'",
                   "'Setup AOI'",
-                  "'Setup POI '",
+                  "(konsep.aktif.includes('poi')?'POI ':'')",
                   "'Setup OB'",
                   "'Setup FVG'",
                   "teks:'SWEPT'",
                   "'Setup MSS'",
                   "'Setup NETRAL'",
-                  "skor '+skor+'/8'",
-                  "setup beku di POI, tidak bergeser mengikuti "
-                  "harga",
+                  "skor '+skor+'/'+totalSkor",
+                  "setup mengikuti indikator aktif dan membeku di zona ",
+                  "entry selama indikator aktif tidak berubah",
                   "analisis saja, bukan perintah entry",
                   "SL tertembus badan candle, setup ",
                   "if(k==='arahSetup')",
@@ -1779,6 +1779,33 @@ def main():
                   "b.jenis==='skala'",
                   "b.titik?[2,4]:b.putus?[6,5]:[]",
                   "b.alpha!==undefined?b.alpha:")))
+        catat("Setup mengikuti indikator aktif + kompleks: hanya "
+              "konsep indikator menyala, skor berbobot, keyakinan, "
+              "skenario utama/alternatif, invalidasi, target "
+              "bertahap, alasan per indikator",
+              all(x in isi_index for x in (
+                  "const PETA_KONSEP_SETUP={",
+                  "function konsepSetupAktif()",
+                  "function biasDariIndikatorAktif(cs,x,konsep)",
+                  "function levelCRTSetup(cs,x)",
+                  "belum ada indikator pendukung yang menyala; ",
+                  "nyalakan indikator dulu (mis. POI/AOI/OB/FVG untuk zona ",
+                  "belum ada yang memberi zona entry; nyalakan indikator ",
+                  "belum ada yang memberi bias arah; nyalakan indikator ",
+                  "indikator aktif dipakai: ",
+                  "penilaian per indikator: ",
+                  "skor berbobot indikator aktif",
+                  "keyakinan '+keyakinan",
+                  "skenario utama ",
+                  "skenario alternatif: bila badan ",
+                  "invalidasi: badan candle menembus ",
+                  "target bertahap TP1 ",
+                  "Momentum/volume aktif mendukung (",
+                  "CRT mendukung (harga ",
+                  "konsepKini.tanda",
+                  "if(konsep.aktif.includes('aoi'))",
+                  "Setup mengikuti indikator yang dipasang: hanya indikator ",
+                  "aktif yang dipakai untuk bias, zona entry, sweep, ")))
         catat("indikator Narrative: External/Internal to "
               "External/Internal, level eksternal PDH/PDL/PWH/PWL "
               "+ internal EQH/EQL/FVG/OB, sweep + target narasi",
@@ -1812,7 +1839,7 @@ def main():
                   "swingEksternal:'Panjang swing eksternal "
                   "Narrative'",
                   "if(teks.indexOf('Narrative')===0)return 91;",
-                  "['Narrative mendukung',!!narrative&&",
+                  "['Narrative mendukung ('+narrative.kelas+')',",
                   "' · narrative '+narrative.kelas+",
                   "!/^(Setup|Narrative) /.test(b.teks)")))
         isi_server = (Path(__file__).parent /
