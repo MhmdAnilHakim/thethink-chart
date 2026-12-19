@@ -1670,13 +1670,32 @@ let favorit=['BTCUSD','XAUUSD','ETHUSD','EURUSD','USTEC'];
 try{const f=JSON.parse(localStorage.getItem('favorit-instrumen')||'null');
   if(Array.isArray(f)&&f.length)favorit=f;}catch(e){}
 
+// Fetch berbatas waktu: tunnel/Funnel lambat tidak boleh membuat
+// simpan/Keluar macet menit-menitan tanpa status (retest Corvus
+// 22:05 WIB: simpan macet 'menyimpan', Keluar macet, ABBV hilang).
+async function fetchBatasWaktu(jalur,opsi,batasMs){
+  const kontrol=('AbortController' in window)?new AbortController():null;
+  const timer=kontrol?setTimeout(()=>kontrol.abort(),batasMs):null;
+  try{
+    return await fetch(jalur,Object.assign({},opsi||{},
+      kontrol?{signal:kontrol.signal}:{}));
+  }catch(e){
+    if(e&&e.name==='AbortError')
+      throw new Error('batas waktu '+Math.round(batasMs/1000)+' detik');
+    throw e;
+  }finally{if(timer)clearTimeout(timer);}}
 async function keluar(){
   if(sumberTick){sumberTick.close();sumberTick=null;}
   terhubungExness=false;
+  // Kosongkan antrean simpan DULU selagi sesi masih sah: tambah/
+  // hapus instrumen/folder lalu langsung Keluar tidak boleh hilang
+  // karena debounce/simpan belum sampai server saat sesi dicabut.
+  if(typeof tungguSimpanServer==='function'){
+    try{await tungguSimpanServer(10000);}catch(e){}}
   try{
-    await fetch('/api/keluar',{method:'POST',
-      headers:{'Content-Type':'application/json'},body:'{}'});
-  }catch(e){/* jaringan gagal: tetap keluar di halaman ini */}
+    await fetchBatasWaktu('/api/keluar',{method:'POST',
+      headers:{'Content-Type':'application/json'},body:'{}'},6000);
+  }catch(e){/* jaringan gagal/batas waktu: tetap keluar di halaman */}
   // Muat ulang selalu: gerbang masuk tampil lagi. Tanpa ini tombol
   // Keluar tampak mati bila POST gagal (tunnel lambat/putus).
   location.reload();
@@ -2687,10 +2706,13 @@ function pakaiCacheCandleHalaman(alasan){
   if(!simpan||!simpan.candles.length)return false;
   candles=simpan.candles.map(c=>Object.assign({},c));
   sumberCandle=simpan.sumber;galatCandle='';memuatCandle=false;
-  labelSumberCandle='Candle dari cache halaman ini';
+  const umurDtk=Math.max(0,Math.round((Date.now()-simpan.pada)/1000));
+  labelSumberCandle='Candle '+labelAktif+' dari cache halaman ini';
   document.getElementById('sumber').textContent=
-    'Candle '+tfNama(tfLabel)+' dari cache halaman ini'+
-    (alasan?' — muat ulang gagal: '+alasan:'');
+    'Candle '+labelAktif+' '+tfNama(tfLabel)+
+    ' dari cache halaman ini ('+umurDtk+' detik lalu, '+
+    'belum tentu harga terkini)'+
+    (alasan?' — '+alasan:'');
   const akhir=candles[candles.length-1];
   document.getElementById('harga').textContent=
     Number(akhir.c).toLocaleString('en-US');
@@ -2760,9 +2782,9 @@ async function muatRiwayat(percobaan){
     if(sumber==='publik')sambung();
   }
   async function ambilPublik(limit){
-    const r=await fetch('/api/candle-publik?instrumen='+
+    const r=await fetchBatasWaktu('/api/candle-publik?instrumen='+
       encodeURIComponent(pairMinta)+'&tf='+tfMintaLabel+
-      '&limit='+limit);
+      '&limit='+limit,{},25000);
     const d=await r.json().catch(()=>({}));
     if(!r.ok||!Array.isArray(d.candles)||!d.candles.length)
       throw new Error(d.galat||'candle publik cadangan tidak tersedia');
@@ -2780,7 +2802,7 @@ async function muatRiwayat(percobaan){
   // Exness"; candle Exness menggantikannya begitu tiba.
   const janjiPublik=((PUBLIK_BINANCE[pairAktif]||
     PUBLIK_YAHOO_HALAMAN.includes(pairAktif))&&
-    TF_PETA[tfLabel].binance)?ambilPublik(300).then(hasil=>{
+    TF_PETA[tfLabel].binance)?ambilPublik(1000).then(hasil=>{
       if(ke===muatKe&&!exnessSelesai){
         cadanganTampil=true;
         tampilCandleBaru(hasil.daftar,'publik',
@@ -2819,12 +2841,6 @@ async function muatRiwayat(percobaan){
     if(hasil&&hasil.daftar){
       tampilCandleBaru(hasil.daftar,'publik',hasil.label+
         (galatExness?' — cadangan, Exness: '+galatExness:''));
-      // Riwayat penuh 1000 menyusul di latar, label tetap cadangan.
-      ambilPublik(1000).then(penuh=>{
-        if(ke===muatKe&&sumberCandle==='publik')
-          tampilCandleBaru(penuh.daftar,'publik',penuh.label+
-           (galatExness?' — cadangan, Exness: '+galatExness:''));
-      }).catch(()=>{});
       return;
     }
     galatExness=(galatExness?galatExness+'; ':'')+
@@ -2877,7 +2893,7 @@ async function muatRiwayat(percobaan){
   // Gagal muat (mis. Exness/batas candle 429) tidak mengosongkan
   // chart dan Analisis bila timeframe ini pernah termuat: pakai
   // cache halaman berlabel apa adanya.
-  if(pakaiCacheCandleHalaman(galatExness))return;
+  if(pakaiCacheCandleHalaman('muat ulang gagal: '+galatExness))return;
   document.getElementById('sumber').textContent=
     galatExness||('Belum ada candle untuk '+pairAktif);
   memuatCandle=false;
@@ -4393,7 +4409,7 @@ const JENIS_SINKRON=['objek-gambar','alert-harga','tata-letak',
  'profil-pengaturan','trade-paper','copilot-lokal','obrolan-lokal',
  'notifikasi-dibaca','jam-dagang','log-alert','penyaring-pine'];
 let antreSimpanServer={},timerSimpanServer=null,sinkronSiap=false;
-let simpanServerBerjalan=false;
+let simpanServerBerjalan=false,janjiSimpanBerjalan=null;
 let statusSimpanTeks='',timerSimpanUlang=null;
 function statusSimpan(teks){
  statusSimpanTeks=teks;
@@ -4413,17 +4429,44 @@ function jadwalSimpanServer(jenis,nilai){
  statusSimpan('· menyimpan…');
  clearTimeout(timerSimpanServer);
  timerSimpanServer=setTimeout(kirimSimpanServer,700);}
-async function kirimSimpanServer(){
+async function tungguSimpanServer(batasMs){
+ // Tunggu antrean + kiriman berjalan kosong, berbatas waktu total.
+ // Dipakai Keluar sebelum sesi dicabut. Mengembalikan true bila
+ // semua terbukti terkirim, false bila batas waktu habis/gagal.
+ if(!sinkronSiap||!indPengguna||indPengguna==='tamu')return true;
+ const mulai=Date.now();let sudahCobaUlang=false;
+ clearTimeout(timerSimpanServer);
+ while(Date.now()-mulai<batasMs){
+  if(janjiSimpanBerjalan){
+   await Promise.race([janjiSimpanBerjalan,
+    new Promise(r=>setTimeout(r,Math.max(0,batasMs-(Date.now()-mulai))))]);
+   continue;}
+  if(!Object.keys(antreSimpanServer).length)return true;
+  if(timerSimpanUlang){
+   // Gagal terakhir: satu coba ulang segera dalam batas Keluar,
+   // bukan menunggu jadwal 8 detik, lalu menyerah jujur.
+   if(sudahCobaUlang)return false;
+   sudahCobaUlang=true;clearTimeout(timerSimpanUlang);
+   timerSimpanUlang=null;}
+  kirimSimpanServer();
+  if(!janjiSimpanBerjalan)return !Object.keys(antreSimpanServer).length;
+ }
+ return !janjiSimpanBerjalan&&!Object.keys(antreSimpanServer).length;}
+function kirimSimpanServer(){
  // Satu kiriman pada satu waktu: kiriman kedua menunggu yang
  // pertama selesai, jadi urutan sampai di server = urutan ubah.
- if(simpanServerBerjalan)return;
+ if(simpanServerBerjalan)return janjiSimpanBerjalan;
+ janjiSimpanBerjalan=kirimSimpanServerDalam()
+  .finally(()=>{janjiSimpanBerjalan=null;});
+ return janjiSimpanBerjalan;}
+async function kirimSimpanServerDalam(){
  const data=antreSimpanServer;antreSimpanServer={};
  if(!Object.keys(data).length)return;
  simpanServerBerjalan=true;
  try{
-  const r=await fetch('/api/data-pengguna',{method:'POST',
+  const r=await fetchBatasWaktu('/api/data-pengguna',{method:'POST',
    headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({data})});
+   body:JSON.stringify({data})},15000);
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(d.galat||('server '+r.status));
   const ditolak=Array.isArray(d.ditolak)?d.ditolak:[];
@@ -4456,6 +4499,15 @@ async function kirimSimpanServer(){
 function tulisSimpan(jenis,nilai){try{localStorage.setItem(
  kunciPengguna(jenis),JSON.stringify(nilai));}catch(e){}
  jadwalSimpanServer(jenis,nilai);}
+// Reload/tutup tab sebelum debounce 700ms tuntas tidak boleh
+// membatalkan simpan: kirim segera saat halaman disembunyikan.
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden'&&sinkronSiap&&
+    Object.keys(antreSimpanServer).length){
+  clearTimeout(timerSimpanServer);kirimSimpanServer();}});
+window.addEventListener('pagehide',()=>{
+ if(sinkronSiap&&Object.keys(antreSimpanServer).length){
+  clearTimeout(timerSimpanServer);kirimSimpanServer();}});
 function kunciLokalJenis(jenis){
  if(jenis==='indikator')return kunciInd();
  if(jenis==='timeframe')return kunciTf();
@@ -4466,7 +4518,7 @@ async function muatDataServer(nama){
  // Muat data server sesudah login; server kosong + lokal ada =
  // migrasi lokal ke server sekali. Gagal = cadangan lokal dipakai.
  try{
-  const r=await fetch('/api/data-pengguna');
+  const r=await fetchBatasWaktu('/api/data-pengguna',{},15000);
   if(!r.ok)throw new Error(r.status);
   const d=await r.json();const data=d.data||{};
   if(Object.keys(data).length){
