@@ -1459,9 +1459,12 @@ def ambil_kalender_ekonomi():
     terurut = sorted((e for e in data if isinstance(e, dict)),
                      key=_waktu)
     berikut = next((e for e in terurut if _waktu(e) > kini), None)
-    hasil = {"events": terurut,
+    aktual_ada = sum(1 for e in terurut
+                     if str(e.get("actual") or "").strip())
+    hasil = {"events": terurut, "aktual_tersedia": aktual_ada,
              "sumber": "Kalender ekonomi publik Faireconomy "
-                       "(minggu ini) lewat server",
+                       "(minggu ini) lewat server; sumber ini "
+                       "tidak menyediakan kolom Aktual",
              "diambil": int(kini), "jumlah": len(terurut),
              "berikutnya": ({"title": berikut.get("title", ""),
                              "country": berikut.get("country", ""),
@@ -1477,35 +1480,55 @@ def ambil_kalender_ekonomi():
     return hasil, False
 
 
-def ambil_kalender_perusahaan(jenis):
-    """Kalender pendapatan/dividen/IPO Nasdaq publik lewat server.
-    Kosong/terblokir dilaporkan jujur dengan alasannya."""
-    kini = time.time()
-    simpan = CACHE_KALENDER_PERUSAHAAN.get(jenis)
-    if simpan and kini - simpan[0] < 1800:
-        return simpan[1], True
-    jalur = {"pendapatan": "earnings", "dividen": "dividends",
-             "ipo": "ipos"}[jenis]
+
+SEGARKAN_KALENDER_PERUSAHAAN = set()
+
+
+def _pindai_kalender_perusahaan(jenis):
+    """Pindai Nasdaq 8 tanggal PARALEL (dulu berurutan: dividen
+    >15 detik). IPO mencoba jalur ipos lalu ipo (404 di satu jalur
+    tidak menjatuhkan tanggal/jalur lain)."""
+    jalur_coba = {"pendapatan": ["earnings"], "dividen": ["dividends"],
+                  "ipo": ["ipos", "ipo"]}[jenis]
+    tanggal_daftar = [
+        (datetime.datetime.now(datetime.timezone.utc)
+         + datetime.timedelta(days=g)).strftime("%Y-%m-%d")
+        for g in range(8)]
+    per_tanggal = {}
+    galat = []
+
+    def ambil(tanggal):
+        for jalur in jalur_coba:
+            try:
+                req = urllib.request.Request(
+                    "https://api.nasdaq.com/api/calendar/" + jalur +
+                    "?date=" + tanggal,
+                    headers={"User-Agent": "Mozilla/5.0 THETHINK-CHART/1.0",
+                             "Accept": "application/json"})
+                with urllib.request.urlopen(req, timeout=4) as r:
+                    data = json.loads(r.read())
+                rows = ((data or {}).get("data") or {}).get("rows") or []
+                per_tanggal[tanggal] = rows
+                return
+            except urllib.error.HTTPError as e:
+                galat.append(str(e)[:120])
+                if e.code != 404:
+                    break
+                # 404 di jalur pertama (ipos): coba jalur ipo.
+            except Exception as e:
+                galat.append(str(e)[:120])
+                break
+        per_tanggal[tanggal] = []
+
+    utas = [threading.Thread(target=ambil, args=(t,))
+            for t in tanggal_daftar]
+    for t in utas:
+        t.start()
+    for t in utas:
+        t.join(timeout=6)
     hasil = {"baris": [], "sumber": "", "alasan": ""}
-    galat_terakhir = ""
-    # Akhir pekan/libur hari ini kosong: pindai sampai 7 hari ke
-    # depan dan tampilkan tanggal baris yang ditemukan apa adanya.
-    for geser in range(8):
-        tanggal = (datetime.datetime.now(datetime.timezone.utc)
-                   + datetime.timedelta(days=geser)).strftime("%Y-%m-%d")
-        try:
-            req = urllib.request.Request(
-                "https://api.nasdaq.com/api/calendar/" + jalur +
-                "?date=" + tanggal,
-                headers={"User-Agent": "Mozilla/5.0 THETHINK-CHART/1.0",
-                         "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=8) as r:
-                data = json.loads(r.read())
-        except Exception as e:
-            galat_terakhir = str(e)[:120]
-            break
-        rows = ((data or {}).get("data") or {}).get("rows") or []
-        for x in rows:
+    for tanggal in tanggal_daftar:
+        for x in per_tanggal.get(tanggal) or []:
             if not isinstance(x, dict):
                 continue
             simbol = str(x.get("symbol") or x.get("ticker") or "-")
@@ -1527,11 +1550,36 @@ def ambil_kalender_perusahaan(jenis):
     if not hasil["baris"]:
         hasil["alasan"] = (
             "sumber publik tanpa kunci (Nasdaq calendar) tidak bisa "
-            "diakses dari server (" + galat_terakhir + "); belum ada "
-            "sumber lain yang terhubung, data tidak dipalsukan."
-            if galat_terakhir else
+            "diakses dari server (" + (galat[-1] if galat else "-") +
+            "); belum ada sumber lain yang terhubung, data tidak "
+            "dipalsukan."
+            if galat else
             "sumber publik Nasdaq tidak memberi baris " + jenis +
             " dalam 7 hari ke depan (akhir pekan/libur bisa kosong).")
+    return hasil
+
+
+def ambil_kalender_perusahaan(jenis):
+    """Kalender pendapatan/dividen/IPO Nasdaq publik lewat server.
+    Cache 30 menit; cache basi disajikan seketika sambil disegarkan
+    di latar (stale-while-revalidate), bukan menunggu >15 detik."""
+    kini = time.time()
+    simpan = CACHE_KALENDER_PERUSAHAAN.get(jenis)
+    if simpan and kini - simpan[0] < 1800:
+        return simpan[1], True
+    if simpan:
+        if jenis not in SEGARKAN_KALENDER_PERUSAHAAN:
+            SEGARKAN_KALENDER_PERUSAHAAN.add(jenis)
+
+            def segarkan():
+                try:
+                    CACHE_KALENDER_PERUSAHAAN[jenis] = (
+                        time.time(), _pindai_kalender_perusahaan(jenis))
+                finally:
+                    SEGARKAN_KALENDER_PERUSAHAAN.discard(jenis)
+            threading.Thread(target=segarkan, daemon=True).start()
+        return simpan[1], True
+    hasil = _pindai_kalender_perusahaan(jenis)
     CACHE_KALENDER_PERUSAHAAN[jenis] = (kini, hasil)
     return hasil, False
 
@@ -1597,9 +1645,9 @@ def ambil_candle_publik(instrumen, tf, limit=1000):
                             "h": float(h), "l": float(l),
                             "c": float(c), "v": float(v)})
         candles = candles[-limit:]
-        sumber = ("Candle publik Yahoo Finance (futures emas GC=F)"
-                  if instrumen == "XAUUSD" else
-                  "Candle publik Yahoo Finance")
+        sumber = ("Candle publik Yahoo Finance tertunda "
+                  "(futures emas GC=F)" if instrumen == "XAUUSD" else
+                  "Candle publik Yahoo Finance (tertunda)")
     if not candles:
         raise ValueError("candle publik kosong")
     hasil = {"candles": candles, "instrumen": instrumen, "tf": tf,
