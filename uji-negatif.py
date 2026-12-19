@@ -135,6 +135,8 @@ def main():
                       "/api/candle?instrumen=XAUUSD&tf=M5",
                       "/api/candle-publik?instrumen=XAUUSD&tf=M5",
                       "/api/harga-publik", "/api/kalender",
+                      "/api/berita?kategori=forex",
+                      "/api/berita?kategori=cek",
                       "/api/kalender-perusahaan?jenis=ipo"):
             kode, _, _ = minta("GET", jalur)
             catat(f"GET {jalur} tanpa sesi 401", kode == 401)
@@ -1062,9 +1064,9 @@ def main():
         catat("Zona 2 navigasi bawah lima tab + halaman",
               all(x in isi_index for x in (
                   'id="nav-bawah"', "Daftar Pantau", "Jelajahi",
-                  "Komunitas", "Profil", "bukaTabBawah",
+                  "Berita", "Profil", "bukaTabBawah",
                   "renderHalamanTab", "ikonInstrumen",
-                  "Pusat analisis", "Update terkini",
+                  "Pusat analisis", "📰 Berita",
                   "Dipublikasikan lokal", "Paket Anda",
                   "Kotak masuk", "Refer teman", "Nilai kami",
                   "belum tersedia")))
@@ -1080,7 +1082,7 @@ def main():
         urutan_rel = [rel.find(x) for x in (
             'rel-watchlist', 'rel-alerts', 'rel-pohon',
             'rel-copilot', 'rel-screener', 'rel-pine-screener',
-            'rel-pine-editor', 'rel-kalender', 'rel-komunitas',
+            'rel-pine-editor', 'rel-kalender', 'rel-berita',
             'rel-notifikasi', 'rel-obrolan', 'rel-produk',
             'rel-bantuan')]
         catat("Zona 3 rel kanan urutan inventaris 13 panel",
@@ -1106,12 +1108,12 @@ def main():
                   "renderPineScreener", "MA Cross",
                   "riwayat candle belum dimuat",
                   "Bukan Pine Script sungguhan")))
-        catat("Zona 3 Kalender/Komunitas/Notifikasi/Obrolan/Produk/Bantuan",
+        catat("Zona 3 Kalender/Berita/Notifikasi/Obrolan/Produk/Bantuan",
               all(x in isi_index for x in (
                   "renderKalenderZona3", "'Ekonomi'",
                   "'Pendapatan'", "'Dividen'", "'IPO'",
                   "belum ada sumber publik",
-                  "renderKomunitasZona3", "belum diterbitkan",
+                  "renderBeritaZona3", "belum diterbitkan",
                   "renderNotifikasi", "alert harga yang terpicu",
                   "lencana-notifikasi", "renderObrolan",
                   "Belum terhubung ke pengguna lain",
@@ -1215,7 +1217,7 @@ def main():
                   "profil-pengaturan", "Asia/Jakarta",
                   "Asia/Makassar", "Asia/Jayapura", "Europe/London",
                   "America/New_York", "terapkanBahasa",
-                  "'Watchlist'", "'Explore'", "'Community'",
+                  "'Watchlist'", "'Explore'", "'News'",
                   "'Profile'", "Kotak masuk kosong",
                   "Refer teman", "program referal belum dibuka",
                   "salinReferProfil", "Nilai kami", "nilaiProfil",
@@ -1288,10 +1290,10 @@ def main():
                   "bukaPanel('bantuan')"))
               and "kartu('📊','Finansial','',true)" not in isi_index
               and "Pohon objek penuh belum tersedia" not in isi_index)
-        catat("Zona 5 Update terkini berita jam+sumber pemikiran reaksi",
+        catat("Zona 5 menu Berita judul+sumber pemikiran reaksi",
               all(x in isi_index for x in (
-                  "⚡ Update terkini", "Berita", "Pemikiran",
-                  "Kalender ekonomi (sumber publik)",
+                  "📰 Berita", "Pemikiran",
+                  "News / Latest Stories",
                   "chip-simbol-ide", "reaksi-ide", "reaksiIde",
                   "🚀 ", "Komentar lokal untuk ide ini",
                   "tersimpan di akun Anda, belum diterbitkan")))
@@ -1505,7 +1507,7 @@ def main():
               all(x in isi_index for x in (
                   "status-simpan-pantau", "dicoba lagi otomatis",
                   "Coba simpan ke server lagi", "statusKalender",
-                  "belum rilis", "Tidak ada berita terjadwal",
+                  "belum rilis", "Tidak ada peristiwa ",
                   "cadangan, menyegarkan Exness",
                   "cadangan, Exness:", "labelSumberCandle",
                   "ambilPublik(1000)", "fetchBatasWaktu",
@@ -1551,6 +1553,38 @@ def main():
                   "tidak disediakan sumber kalender ini",
                   "penuh-cadangan", "tombol-keluar-penuh",
                   "Layar penuh sistem ditolak browser")))
+        catat("menu Berita ganti Komunitas + News terkini/Latest "
+              "Stories FXStreet/kalender filter + periksa tiap detik",
+              all(x in isi_index for x in (
+                  'data-tab="berita"', "bukaTabBawah('berita')",
+                  'id="rel-berita"', "bukaPanel('berita-menu')",
+                  "News terkini", "Forex &amp; Emas", "Kripto",
+                  "Saham &amp; Indeks", "Top Stories",
+                  "News / Latest Stories", "FXStreet",
+                  "Industri Forex", "Edukasi", "Latest Stories",
+                  "Kalender ekonomi", "Semua impact", "USD saja",
+                  "7 hari ke depan", "forecast ", "previous ",
+                  "htmlMenuBerita", "isiBeritaTerkini",
+                  "isiFxBerita", "isiKalenderBerita",
+                  "pilihTabBeritaTerkini", "pilihTabFxBerita",
+                  "pilihFilterKalenderBerita",
+                  "/api/berita?kategori=", "periksaBeritaDetik",
+                  "/api/berita?kategori=cek", "umur-berita",
+                  "diperiksa tiap 1 detik",
+                  "tiap ±15 detik", "Terakhir ",
+                  "Bukan real-time terjamin"))
+              and 'data-tab="komunitas"' not in isi_index
+              and 'id="rel-komunitas"' not in isi_index
+              and ">Komunitas</button>" not in isi_index)
+        isi_server = (Path(__file__).parent /
+                      "server-exness.py").read_text()
+        catat("server berita RSS publik cache 15 detik + cek versi",
+              all(x in isi_server for x in (
+                  "BERITA_FEED", "fxstreet.com/rss/news",
+                  "cointelegraph.com/rss", "feeds.finance.yahoo.com",
+                  "def ambil_berita", "def cek_berita",
+                  '"/api/berita"', "kategori_fx",
+                  "cache 15 detik")))
         catat("seam tunnel berganti: POST gagal tandai tidak sehat + "
               "penemuan latar tanpa ulang POST + antrean ke alamat baru",
               all(x in isi_index for x in (
