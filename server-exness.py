@@ -192,11 +192,21 @@ PUBLIK_INTERVAL = {"M1": "1m", "M2": "1m", "M3": "3m", "M5": "5m",
                    "D1": "1d", "W1": "1w", "MN1": "1M"}
 # Harga publik Yahoo Finance untuk indeks/forex/komoditas watchlist
 # bila tick Exness akun pengguna belum ada; berlabel sumber apa adanya.
-# VIX/AAPL/TSLA/NFLX tetap data belum tersedia (tanpa proksi).
+# VIX/AAPL/TSLA/NFLX: harga publik Yahoo Finance apa adanya
+# (indeks/saham aslinya, tertunda, berlabel sumber), bukan proksi
+# instrumen lain; candle Exness-nya tetap belum diklaim tersedia.
 PUBLIK_YAHOO = {"US500": "^GSPC", "USTEC": "^NDX", "US30": "^DJI",
+                "VIX": "^VIX", "AAPL": "AAPL", "TSLA": "TSLA",
+                "NFLX": "NFLX",
                 "DXY": "DX-Y.NYB", "USOIL": "CL=F", "XAGUSD": "SI=F",
                 "EURUSD": "EURUSD=X", "GBPUSD": "GBPUSD=X",
-                "USDJPY": "JPY=X"}
+                "USDJPY": "JPY=X",
+                # Cadangan bila Binance tidak terjangkau dari server;
+                # hanya dipakai bila harga Binance simbol itu kosong.
+                "XAUUSD": "GC=F", "BTCUSD": "BTC-USD",
+                "BTCUSDT": "BTC-USD", "ETHUSD": "ETH-USD",
+                "SOLUSD": "SOL-USD", "XRPUSD": "XRP-USD",
+                "USDIDR": "USDIDR=X"}
 CACHE_PUBLIK = {}       # (instrumen, tf) -> (waktu, hasil)
 CACHE_HARGA_PUBLIK = [0, None]
 CACHE_KALENDER = [0, None]       # kalender ekonomi publik via server
@@ -1476,17 +1486,24 @@ def ambil_kalender_perusahaan(jenis):
         return simpan[1], True
     jalur = {"pendapatan": "earnings", "dividen": "dividends",
              "ipo": "ipos"}[jenis]
-    tanggal = datetime.datetime.now(
-        datetime.timezone.utc).strftime("%Y-%m-%d")
     hasil = {"baris": [], "sumber": "", "alasan": ""}
-    try:
-        req = urllib.request.Request(
-            "https://api.nasdaq.com/api/calendar/" + jalur +
-            "?date=" + tanggal,
-            headers={"User-Agent": "Mozilla/5.0 THETHINK-CHART/1.0",
-                     "Accept": "application/json"})
-        with urllib.request.urlopen(req, timeout=15) as r:
-            data = json.loads(r.read())
+    galat_terakhir = ""
+    # Akhir pekan/libur hari ini kosong: pindai sampai 7 hari ke
+    # depan dan tampilkan tanggal baris yang ditemukan apa adanya.
+    for geser in range(8):
+        tanggal = (datetime.datetime.now(datetime.timezone.utc)
+                   + datetime.timedelta(days=geser)).strftime("%Y-%m-%d")
+        try:
+            req = urllib.request.Request(
+                "https://api.nasdaq.com/api/calendar/" + jalur +
+                "?date=" + tanggal,
+                headers={"User-Agent": "Mozilla/5.0 THETHINK-CHART/1.0",
+                         "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=8) as r:
+                data = json.loads(r.read())
+        except Exception as e:
+            galat_terakhir = str(e)[:120]
+            break
         rows = ((data or {}).get("data") or {}).get("rows") or []
         for x in rows:
             if not isinstance(x, dict):
@@ -1501,18 +1518,20 @@ def ambil_kalender_perusahaan(jenis):
             hasil["baris"].append({
                 "simbol": simbol,
                 "nama": str(x.get("companyName") or x.get("name") or ""),
-                "rincian": rincian})
-        hasil["sumber"] = ("Nasdaq calendar publik lewat server (" +
-                           tanggal + ")")
-        if not hasil["baris"]:
-            hasil["alasan"] = ("sumber publik Nasdaq tidak memberi "
-                               "baris " + jenis + " untuk " + tanggal +
-                               " (akhir pekan/libur bisa kosong).")
-    except Exception as e:
-        hasil["alasan"] = ("sumber publik tanpa kunci (Nasdaq "
-                           "calendar) tidak bisa diakses dari server "
-                           "(" + str(e)[:120] + "); belum ada sumber "
-                           "lain yang terhubung.")
+                "rincian": (tanggal + (" · " + rincian if rincian
+                                       else ""))})
+        if hasil["baris"]:
+            hasil["sumber"] = ("Nasdaq calendar publik lewat server (" +
+                               tanggal + ")")
+            break
+    if not hasil["baris"]:
+        hasil["alasan"] = (
+            "sumber publik tanpa kunci (Nasdaq calendar) tidak bisa "
+            "diakses dari server (" + galat_terakhir + "); belum ada "
+            "sumber lain yang terhubung, data tidak dipalsukan."
+            if galat_terakhir else
+            "sumber publik Nasdaq tidak memberi baris " + jenis +
+            " dalam 7 hari ke depan (akhir pekan/libur bisa kosong).")
     CACHE_KALENDER_PERUSAHAAN[jenis] = (kini, hasil)
     return hasil, False
 
@@ -1530,20 +1549,61 @@ def ambil_candle_publik(instrumen, tf, limit=1000):
         simpan = CACHE_PUBLIK.get(kunci)
         if simpan and kini - simpan[0] < 30:
             return simpan[1], True
-    simbol = PUBLIK_BINANCE[instrumen]
-    interval = PUBLIK_INTERVAL[tf]
-    data = _ambil_json_publik(
-        "https://api.binance.com/api/v3/klines?symbol=" + simbol +
-        "&interval=" + interval + "&limit=" + str(limit))
-    if not isinstance(data, list) or not data:
+    candles = []
+    sumber = ""
+    if instrumen in PUBLIK_BINANCE:
+        try:
+            simbol = PUBLIK_BINANCE[instrumen]
+            interval = PUBLIK_INTERVAL[tf]
+            data = _ambil_json_publik(
+                "https://api.binance.com/api/v3/klines?symbol=" + simbol +
+                "&interval=" + interval + "&limit=" + str(limit))
+            if isinstance(data, list) and data:
+                candles = [{"t": int(c[0]), "o": float(c[1]),
+                            "h": float(c[2]), "l": float(c[3]),
+                            "c": float(c[4]), "v": float(c[5])}
+                           for c in data]
+                sumber = ("Candle publik Binance PAXG (proksi emas)"
+                          if instrumen == "XAUUSD"
+                          else "Candle publik Binance")
+        except Exception:
+            candles = []
+    if not candles and instrumen in PUBLIK_YAHOO:
+        # Binance tidak terjangkau dari server (mis. 451): candle
+        # Yahoo Finance publik apa adanya, berlabel sumber.
+        interval_y = {"M1": "1m", "M2": "2m", "M3": "5m", "M5": "5m",
+                      "M10": "15m", "M15": "15m", "M30": "30m",
+                      "M45": "60m", "H1": "60m", "H2": "60m",
+                      "H3": "60m", "H4": "60m", "H6": "1d", "H8": "1d",
+                      "H12": "1d", "D1": "1d", "W1": "1wk",
+                      "MN1": "1mo"}.get(tf, "5m")
+        rentang_y = ("5d" if interval_y in ("1m", "2m") else
+                     "1mo" if interval_y in ("5m", "15m", "30m") else
+                     "3mo" if interval_y == "60m" else "2y")
+        data = _ambil_json_publik(
+            "https://query1.finance.yahoo.com/v8/finance/chart/" +
+            urllib.parse.quote(PUBLIK_YAHOO[instrumen], safe="") +
+            "?range=" + rentang_y + "&interval=" + interval_y)
+        hasil_y = data["chart"]["result"][0]
+        cap = hasil_y.get("timestamp") or []
+        kutip = hasil_y["indicators"]["quote"][0]
+        for i, t in enumerate(cap):
+            o, h, l, c = (kutip["open"][i], kutip["high"][i],
+                          kutip["low"][i], kutip["close"][i])
+            if None in (o, h, l, c):
+                continue
+            v = (kutip.get("volume") or [0] * len(cap))[i] or 0
+            candles.append({"t": int(t) * 1000, "o": float(o),
+                            "h": float(h), "l": float(l),
+                            "c": float(c), "v": float(v)})
+        candles = candles[-limit:]
+        sumber = ("Candle publik Yahoo Finance (futures emas GC=F)"
+                  if instrumen == "XAUUSD" else
+                  "Candle publik Yahoo Finance")
+    if not candles:
         raise ValueError("candle publik kosong")
-    candles = [{"t": int(c[0]), "o": float(c[1]), "h": float(c[2]),
-                "l": float(c[3]), "c": float(c[4]),
-                "v": float(c[5])} for c in data]
     hasil = {"candles": candles, "instrumen": instrumen, "tf": tf,
-             "sumber": ("Candle publik Binance PAXG (proksi emas)"
-                        if instrumen == "XAUUSD"
-                        else "Candle publik Binance")}
+             "sumber": sumber}
     with KUNCI_CANDLE:
         CACHE_PUBLIK[kunci] = (kini, hasil)
     return hasil, False
@@ -1590,7 +1650,10 @@ def ambil_harga_publik():
                           "chg": harga * persen / (100 + persen)
                           if persen != -100 else 0,
                           "chgPersen": persen,
-                          "sumber": "Yahoo Finance publik"}
+                          "sumber": ("Yahoo Finance publik "
+                                     "(futures emas GC=F)"
+                                     if sym == "XAUUSD" else
+                                     "Yahoo Finance publik")}
         except Exception:
             pass
     utas = [threading.Thread(target=ambil_yahoo, args=(sym, kode))
@@ -1936,7 +1999,8 @@ class Penangan(BaseHTTPRequestHandler):
             instrumen = (q.get("instrumen") or [""])[0]
             tf = (q.get("tf") or [""])[0]
             limit_teks = (q.get("limit") or ["1000"])[0]
-            if instrumen not in PUBLIK_BINANCE or \
+            if (instrumen not in PUBLIK_BINANCE and
+                    instrumen not in PUBLIK_YAHOO) or \
                     tf not in PUBLIK_INTERVAL or \
                     not re.fullmatch(r"[0-9]{1,4}", limit_teks) or \
                     not 1 <= int(limit_teks) <= 1000:
