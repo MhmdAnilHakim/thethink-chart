@@ -13,3 +13,7 @@ cloudflared
 cadangan/
 __pycache__/
 .venv-uji/
+app-android/alat/
+app-android/build/
+*.keystore
+*.apk
