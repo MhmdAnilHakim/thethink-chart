@@ -13552,18 +13552,153 @@ function biasHTFSetup(cs){
  if(a!==null)skor+=harga>a?1:harga<a?-1:0;
  return {arah:skor>0?1:skor<0?-1:0,tutup:tutup};
 }
+
+// THETHINK 2026-12-20 05:56 WIB: setup mengikuti indikator yang
+// dipasang. Hanya konsep dari indikator AKTIF (tidak disembunyikan
+// mata legenda) yang dipakai untuk bias, zona entry, sweep,
+// konfirmasi, narrative, CRT, volume/momentum, target, skor dan
+// alasan. Indikator mati tidak ikut menentukan setup. Penilaian
+// berlapis: skor berbobot per indikator aktif, tingkat keyakinan,
+// skenario utama + alternatif, invalidasi, target bertahap, dan
+// alasan rinci per indikator aktif yang mendukung/menolak.
+const PETA_KONSEP_SETUP={
+ bias:['ema','mtf-bias-kom','tren-multi','kom-tren',
+  'kom-quantalgo','supertrend','ichimoku','smc','ict','msnr',
+  'alchemist','market-structure-kom','smart-money-kom','ict-kom',
+  'msnr-kom','konfluensi','kom-smc','kom-smc-volume','crt',
+  'narrative'],
+ zona:['poi','aoi','kom-ob','fvg-kom','bisi-kom','sibi-kom',
+  'bpr-kom','smc','ict','msnr','alchemist','blok',
+  'supply-demand-kom','snr-kom','va-kom','ocl-kom','oc-kom',
+  'classic-a-kom','classic-v-kom','rbs-kom','sbr-kom',
+  'gap-snr-kom','doji-snr-kom','breaker-kom','mitigation-kom',
+  'propulsion-kom','ifvg-kom','premium-discount-kom','ote-kom',
+  'crt','keylevels','sr-kom','kom-smc','smart-money-kom',
+  'ict-kom','msnr-kom','volume-profile-kom','session',
+  'session-kom','killzone-kom','channel-kom','trendline-kom'],
+ sweep:['ict','alchemist','liquidity-sweep-kom','kom-likuiditas',
+  'narrative','crt','bsl-ssl-kom','eq-kom','inducement-kom',
+  'protected-kom','heatmap-likuiditas-kom','msnr','smc','kom-smc',
+  'smart-money-kom','ict-kom','msnr-kom'],
+ konfirmasi:['mss-kom','displacement-kom','cisd-kom','qm-kom',
+  'smc','ict','alchemist','narrative','divergence-kom',
+  'rejection-kom','market-structure-kom','smart-money-kom',
+  'ict-kom','msnr-kom','konfluensi','kom-smc'],
+ target:['narrative','bsl-ssl-kom','kom-likuiditas','keylevels',
+  'crt','premium-discount-kom','ote-kom','va-kom',
+  'volume-profile-kom','eq-kom','protected-kom','session',
+  'session-kom','alchemist','ict','msnr'],
+ momentum:['rsi','macd','stochastic','adx','mfi','cmf','obv',
+  'volume-ma','kom-volume','kom-smc-volume','kom-chartprime',
+  'kom-zeiierman','squeeze-vol','tren-multi','momentum','roc',
+  'cci','stochrsi','awesome','vortex','kst','tsi','orderflow-delta-kom',
+  'cumulative-delta-kom','footprint-kom','tpo-kom','volume-profile-kom']};
+function konsepSetupAktif(){
+ const aktif=Object.keys(indAktif).filter(id=>id!=='setup'&&
+  !indSembunyi[id]&&REGISTRI_INDIKATOR[id]);
+ const punya={},nama={};
+ for(const k of Object.keys(PETA_KONSEP_SETUP)){
+  const ids=aktif.filter(id=>PETA_KONSEP_SETUP[k].includes(id));
+  punya[k]=ids.length>0;nama[k]=ids;
+ }
+ return {aktif:aktif,ada:aktif.length>0,punya:punya,nama:nama,
+  namaAktif:aktif.map(id=>REGISTRI_INDIKATOR[id].nama),
+  tanda:aktif.slice().sort().map(id=>id+':'+
+   JSON.stringify(indAktif[id]||{})).join(',')};
+}
+function biasDariIndikatorAktif(cs,x,konsep){
+ // Suara bias hanya dari indikator bias yang menyala.
+ let suara=0;const rincian=[];
+ const ids=konsep.nama.bias;
+ const emaIds=['ema','mtf-bias-kom','tren-multi','kom-tren',
+  'kom-quantalgo','supertrend','ichimoku'];
+ if(ids.some(id=>emaIds.includes(id))){
+  const cepat=emaA(x.C,20),lambat=emaA(x.C,50);
+  const a=cepat[cepat.length-1],b=lambat[lambat.length-1];
+  const v=(a!==null&&b!==null)?(a>b?1:a<b?-1:0):0;
+  suara+=v;rincian.push('EMA/tren '+(v>0?'naik':v<0?'turun':'datar'));
+ }
+ const strukturIds=['smc','ict','msnr','alchemist',
+  'market-structure-kom','smart-money-kom','ict-kom','msnr-kom',
+  'kom-smc','kom-smc-volume'];
+ if(ids.some(id=>strukturIds.includes(id))){
+  const tren=hitungStruktur(cs,8).tren;
+  suara+=tren;rincian.push('struktur '+
+   (tren>0?'naik':tren<0?'turun':'belum jelas'));
+ }
+ if(ids.includes('mtf-bias-kom')||ids.includes('konfluensi')){
+  const h=biasHTFSetup(cs).arah;suara+=h;
+  rincian.push('bias HTF '+(h>0?'naik':h<0?'turun':'belum jelas'));
+ }
+ if(ids.includes('narrative')&&
+    typeof hitungNarrative==='function'){
+  const n=hitungNarrative(cs,{swing:5,swingEksternal:20},x);
+  if(n){suara+=n.arahTarget||0;
+   rincian.push('narrative '+n.kelas);}
+ }
+ return {arah:suara>0?1:suara<0?-1:0,suara:suara,rincian:rincian};
+}
+function levelCRTSetup(cs,x){
+ if(!indAktif.crt||indSembunyi.crt)return null;
+ try{
+  const hasil=bentukCRT(cs,setInd('crt'),x)||{};
+  let high=null,low=null,mid=null,sweepLow=false,sweepHigh=false;
+  for(const b of (hasil.bentuk||[])){
+   if(b.jenis==='garis'&&/CRT .* High$/.test(b.teks||''))high=b.p1;
+   if(b.jenis==='garis'&&/CRT .* Low$/.test(b.teks||''))low=b.p1;
+   if(b.jenis==='garis'&&/CRT .* 50%$/.test(b.teks||''))mid=b.p1;
+   if(/CRT Sweep Low/.test(b.teks||''))sweepLow=true;
+   if(/CRT Sweep High/.test(b.teks||''))sweepHigh=true;
+  }
+  if(high===null||low===null)return null;
+  return {high:high,low:low,mid:mid!==null?mid:(high+low)/2,
+   sweepLow:sweepLow,sweepHigh:sweepHigh};
+ }catch(e){return null;}
+}
 function hitungSetupIndikator(cs,s,x){
  const akhir=x.akhir,harga=x.C[akhir];
  const atr=atrKini(cs,14)||Math.abs(harga)*0.001||1;
- const bias=biasHTFSetup(cs);
+ const konsep=konsepSetupAktif();
+ if(!konsep.ada)return {netral:true,konsep:konsep,
+  alasan:'belum ada indikator pendukung yang menyala; '+
+   'nyalakan indikator dulu (mis. POI/AOI/OB/FVG untuk zona '+
+   'entry, EMA/SMC/ICT/MSNR untuk bias, Narrative/CRT untuk '+
+   'konteks) lalu setup mengikuti indikator yang dipasang itu'};
+ if(!konsep.punya.zona)return {netral:true,konsep:konsep,
+  alasan:'indikator aktif ('+konsep.namaAktif.join(', ')+
+   ') belum ada yang memberi zona entry; nyalakan indikator '+
+   'zona seperti POI/AOI/OB/FVG/SNR/CRT/VA dulu'};
+ const bias=biasDariIndikatorAktif(cs,x,konsep);
  const arahPilihan=[-1,0,1].includes(+s.arahSetup)?+s.arahSetup:0;
+ if(!arahPilihan&&!konsep.punya.bias)
+  return {netral:true,konsep:konsep,bias:bias,
+   alasan:'indikator aktif ('+konsep.namaAktif.join(', ')+
+    ') belum ada yang memberi bias arah; nyalakan indikator '+
+    'bias seperti EMA/SMC/ICT/MSNR/MTF Bias/Narrative, atau '+
+    'pilih arah beli/jual di pengaturan Setup'};
  const arah=arahPilihan||bias.arah;
- if(!arah)return {netral:true,bias:bias,
-  alasan:'bias HTF (agregat 4x candle tampil) belum jelas, '+
-   'jadi arah setup otomatis belum ditentukan'};
+ if(!arah)return {netral:true,konsep:konsep,bias:bias,
+  alasan:'bias dari indikator aktif ('+
+   (bias.rincian.join(', ')||'belum jelas')+
+   ') belum jelas, jadi arah setup otomatis belum ditentukan'};
  const len=P(s,'swing',8);
  const st=hitungStruktur(cs,len);
- const titik=(arah>0?st.sw.lo:st.sw.hi)
+ const zonaIds=konsep.nama.zona;
+ const pakaiSwingZona=zonaIds.some(id=>['poi','aoi','smc','msnr',
+  'alchemist','snr-kom','supply-demand-kom','kom-smc',
+  'smart-money-kom','msnr-kom','sr-kom','classic-a-kom',
+  'classic-v-kom','rbs-kom','sbr-kom','ocl-kom','oc-kom',
+  'gap-snr-kom','doji-snr-kom','premium-discount-kom','ote-kom',
+  'keylevels','session','session-kom','killzone-kom',
+  'channel-kom','trendline-kom'].includes(id));
+ const pakaiOB=zonaIds.some(id=>['kom-ob','smc','ict','blok',
+  'breaker-kom','mitigation-kom','propulsion-kom',
+  'supply-demand-kom','kom-smc','smart-money-kom','ict-kom']
+  .includes(id));
+ const pakaiFVG=zonaIds.some(id=>['fvg-kom','bisi-kom','sibi-kom',
+  'bpr-kom','smc','ict','ifvg-kom','kom-smc','smart-money-kom',
+  'ict-kom'].includes(id));
+ const titik=!pakaiSwingZona?[]:(arah>0?st.sw.lo:st.sw.hi)
   .filter(t=>arah>0?t.p<=harga+atr*0.5:t.p>=harga-atr*0.5)
   .filter(t=>tembusBadan(cs,t.i+1,t.p,arah>0?-1:1)<0)
   .map(t=>{
@@ -13574,27 +13709,66 @@ function hitungSetupIndikator(cs,s,x){
    return {i:t.i,p:t.p,fresh:!disentuh,
     jarak:Math.abs(t.p-harga)};})
   .sort((a,b)=>(b.fresh-a.fresh)||(a.jarak-b.jarak));
- if(!titik.length)return {netral:true,bias:bias,arah:arah,
-  alasan:'belum ada POI '+(arah>0?'support':'resistance')+
-   ' valid yang belum tertembus badan searah '+
-   (arah>0?'BUY':'SELL')+' di jendela ini'};
- const poi=titik[0];
+ // Zona OB/FVG hanya dihitung bila indikatornya menyala.
+ const obsAwal=!pakaiOB?[]:cariOB(cs,st.breaks)
+  .filter(ob=>ob.arah===arah&&
+  tembusBadan(cs,ob.ke,arah>0?ob.bawah:ob.atas,-arah)<0)
+  .sort((a,b)=>Math.abs((a.atas+a.bawah)/2-harga)-
+   Math.abs((b.atas+b.bawah)/2-harga));
+ const fvgsAwal=!pakaiFVG?[]:cariFVG(cs)
+  .filter(f=>f.arah===arah&&
+  tembusBadan(cs,f.i+2,arah>0?f.bawah:f.atas,-arah)<0)
+  .sort((a,b)=>Math.abs((a.atas+a.bawah)/2-harga)-
+   Math.abs((b.atas+b.bawah)/2-harga));
+ const crtLevel=levelCRTSetup(cs,x);
+ let poi=titik[0]||null,sumberZona='';
+ if(poi)sumberZona='zona swing indikator aktif';
+ if(!poi&&(obsAwal.length||fvgsAwal.length)){
+  const z0=(obsAwal[0]&&(!fvgsAwal[0]||
+   Math.abs((obsAwal[0].atas+obsAwal[0].bawah)/2-harga)<=
+   Math.abs((fvgsAwal[0].atas+fvgsAwal[0].bawah)/2-harga)))?
+   obsAwal[0]:fvgsAwal[0];
+  poi={i:z0.i,p:(z0.atas+z0.bawah)/2,fresh:true,
+   atas:z0.atas,bawah:z0.bawah};
+  sumberZona=obsAwal.includes(z0)?'Order Block aktif':'FVG aktif';
+ }
+ if(!poi&&crtLevel){
+  poi={i:Math.max(0,akhir-12),
+   p:arah>0?crtLevel.low:crtLevel.high,fresh:true};
+  sumberZona='CRT '+(arah>0?'Low':'High')+' aktif';
+ }
+ if(!poi&&zonaIds.some(id=>id==='va-kom'||
+    id==='volume-profile-kom')){
+  try{
+   const va=bentukStrukturKom(cs,setInd('va-kom'),x,'va');
+   const poc=(va.bentuk||[]).find(b=>b.teks==='POC');
+   if(poc){poi={i:poc.i1,p:poc.p1,fresh:true};
+    sumberZona='VA POC aktif';}
+  }catch(e){}
+ }
+ if(!poi)return {netral:true,konsep:konsep,bias:bias,arah:arah,
+  alasan:'zona entry dari indikator aktif ('+
+   zonaIds.map(id=>REGISTRI_INDIKATOR[id].nama).join(', ')+
+   ') belum terbentuk valid searah '+(arah>0?'BUY':'SELL')+
+   ' di jendela ini'};
  const entry=poi.p;
- const entryAtas=entry+atr*0.3,entryBawah=entry-atr*0.3;
+ const entryAtas=poi.atas!==undefined?poi.atas:entry+atr*0.3;
+ const entryBawah=poi.bawah!==undefined?poi.bawah:entry-atr*0.3;
  const aoiAtas=entry+atr,aoiBawah=entry-atr;
- const obs=cariOB(cs,st.breaks).filter(ob=>ob.arah===arah&&
+ const obs=!pakaiOB?[]:cariOB(cs,st.breaks).filter(ob=>ob.arah===arah&&
   tembusBadan(cs,ob.ke,arah>0?ob.bawah:ob.atas,-arah)<0&&
   Math.abs((ob.atas+ob.bawah)/2-entry)<=atr*1.5)
   .sort((a,b)=>Math.abs((a.atas+a.bawah)/2-entry)-
    Math.abs((b.atas+b.bawah)/2-entry));
- const fvgs=cariFVG(cs).filter(f=>f.arah===arah&&
+ const fvgs=!pakaiFVG?[]:cariFVG(cs).filter(f=>f.arah===arah&&
   tembusBadan(cs,f.i+2,arah>0?f.bawah:f.atas,-arah)<0&&
   Math.abs((f.atas+f.bawah)/2-entry)<=atr*1.5)
   .sort((a,b)=>Math.abs((a.atas+a.bawah)/2-entry)-
    Math.abs((b.atas+b.bawah)/2-entry));
  // Sweep likuiditas dekat POI: sumbu keluar swing, tutup kembali.
  const swingKecil=swingTitik(cs,3);
- const acuanSweep=arah>0?swingKecil.lo:swingKecil.hi;
+ const acuanSweep=!konsep.punya.sweep?[]:
+  (arah>0?swingKecil.lo:swingKecil.hi);
  let sweep=null;
  for(const t of acuanSweep){
   if(Math.abs(t.p-entry)>atr*2)continue;
@@ -13609,7 +13783,9 @@ function hitungSetupIndikator(cs,s,x){
   Math.min(entryBawah,sweep?sweep.ekstrem:entryBawah):
   Math.max(entryAtas,sweep?sweep.ekstrem:entryAtas);
  const sl=batasSL-arah*atr*0.15;
- return {arah:arah,biasArah:bias.arah,entry:entry,
+ return {arah:arah,biasArah:bias.arah,biasRincian:bias.rincian,
+  konsep:konsep,sumberZona:sumberZona,crtLevel:crtLevel,
+  pakaiOB:pakaiOB,pakaiFVG:pakaiFVG,entry:entry,
   entryAtas:entryAtas,entryBawah:entryBawah,
   aoiAtas:aoiAtas,aoiBawah:aoiBawah,sl:sl,atr:atr,
   iPoi:poi.i,poiFresh:poi.fresh,
@@ -13624,9 +13800,10 @@ function bentukSetup(cs,s,x){
   'candle hanya '+cs.length+' dari 30 yang dibutuhkan; '+
   'analisis saja, bukan perintah entry.');
  const akhir=x.akhir,harga=x.C[akhir];
+ const konsepKini=konsepSetupAktif();
  const kunci=(typeof pairAktif!=='undefined'?pairAktif:'')+'|'+
   (typeof tfLabel!=='undefined'?tfLabel:'')+'|'+
-  (+s.arahSetup||0)+'|'+P(s,'swing',8);
+  (+s.arahSetup||0)+'|'+P(s,'swing',8)+'|'+konsepKini.tanda;
  if(!setupIndikatorBeku||setupIndikatorBeku.kunci!==kunci){
   const baru=hitungSetupIndikator(cs,s,x);
   if(baru.netral){
@@ -13634,15 +13811,19 @@ function bentukSetup(cs,s,x){
    return {bentuk:[{jenis:'label',i:akhir,p:harga,
      teks:'Setup NETRAL',warna:s.warnaNetral,atas:true}],
     catatan:'Setup NETRAL: '+baru.alasan+
+     ' · indikator aktif dipakai: '+
+     (konsepKini.namaAktif.join(', ')||'tidak ada')+
      '. Tidak ada setup dipaksakan; analisis saja, bukan '+
      'perintah entry.'};
   }
   setupIndikatorBeku=Object.assign({kunci:kunci},baru);
  }
  const z=setupIndikatorBeku,arah=z.arah;
- const bias=biasHTFSetup(cs);
+ const konsep=z.konsep||konsepKini;
+ const bias=biasDariIndikatorAktif(cs,x,konsep);
  const st=hitungStruktur(cs,P(s,'swing',8));
- const mss=st.breaks.filter(b=>b.arah===arah&&b.ke>=akhir-60)
+ const mss=!konsep.punya.konfirmasi?null:
+  st.breaks.filter(b=>b.arah===arah&&b.ke>=akhir-60)
   .slice(-1)[0]||null;
  const cAkhir=cs[akhir];
  const konfirmasi=arah>0?cAkhir.c>cAkhir.o:cAkhir.c<cAkhir.o;
@@ -13653,20 +13834,106 @@ function bentukSetup(cs,s,x){
  const tp2=z.entry+arah*risiko*rr2;
  const tembusSL=tembusBadan(cs,z.iBeku,z.sl,-arah)>=0;
  const tembusPoi=tembusBadan(cs,z.iBeku,z.entry,-arah)>=0;
- const narrative=typeof hitungNarrative==='function'?
+ const narrative=(konsep.aktif.includes('narrative')&&
+  typeof hitungNarrative==='function')?
   hitungNarrative(cs,{swing:5,swingEksternal:20},x):null;
- const checklist=[
-  ['Bias HTF searah',bias.arah===arah],
-  ['POI fresh',!!z.poiFresh],
-  ['Narrative mendukung',!!narrative&&
-   narrative.arahTarget===arah],
-  ['OB/FVG sejajar',!!(z.ob||z.fvg)],
-  ['Sweep likuiditas',!!z.sweep],
-  ['MSS searah',!!mss],
-  ['Konfirmasi candle',konfirmasi],
-  ['RR TP1 ≥ 1:1,5',rr1>=1.5]];
+ const crtLevel=konsep.aktif.includes('crt')?
+  (z.crtLevel||levelCRTSetup(cs,x)):null;
+ const crtDukung=!!crtLevel&&((arah>0&&
+   (harga<crtLevel.mid||crtLevel.sweepLow))||
+  (arah<0&&(harga>crtLevel.mid||crtLevel.sweepHigh)));
+ // Momentum/volume hanya bila indikatornya menyala.
+ let momentumDukung=null,momentumRincian='';
+ if(konsep.punya.momentum){
+  const r=rsiA(x.C,14),rsi=r[r.length-1];
+  const macd=emaA(x.C,12)[akhir]-emaA(x.C,26)[akhir];
+  const volRata=x.V.slice(-20).reduce((a,b)=>a+b,0)/20;
+  let suaraM=0;const bagianM=[];
+  if(rsi!==null&&rsi!==undefined){
+   suaraM+=arah>0?(rsi>=50?1:-1):(rsi<=50?1:-1);
+   bagianM.push('RSI '+Math.round(rsi));}
+  if(isFinite(macd)){suaraM+=(macd*arah>0)?1:-1;
+   bagianM.push('MACD '+(macd>0?'positif':'negatif'));}
+  if(x.adaVolume&&volRata>0){
+   suaraM+=(x.V[akhir]>=volRata&&konfirmasi)?1:0;
+   bagianM.push('volume '+(x.V[akhir]>=volRata?'di atas':'di bawah')+
+    ' rata-rata');}
+  momentumDukung=suaraM>0;momentumRincian=bagianM.join(', ');
+ }
+ // Checklist dinamis: hanya konsep indikator aktif yang dinilai.
+ const checklist=[];
+ if(konsep.punya.bias)
+  checklist.push(['Bias indikator aktif searah ('+
+   (bias.rincian.join(', ')||'belum jelas')+')',
+   bias.arah===arah]);
+ checklist.push(['Zona entry dari indikator aktif ('+
+  (z.sumberZona||'zona aktif')+')'+(z.poiFresh?' fresh':''),
+  !!z.poiFresh]);
+ if(z.pakaiOB||z.pakaiFVG)
+  checklist.push(['OB/FVG aktif sejajar',!!(z.ob||z.fvg)]);
+ if(konsep.punya.sweep)
+  checklist.push(['Sweep likuiditas indikator aktif',!!z.sweep]);
+ if(konsep.punya.konfirmasi)
+  checklist.push(['MSS/konfirmasi indikator aktif',
+   !!mss||konfirmasi]);
+ if(narrative)
+  checklist.push(['Narrative mendukung ('+narrative.kelas+')',
+   narrative.arahTarget===arah]);
+ if(crtLevel)
+  checklist.push(['CRT mendukung (harga '+
+   (harga<crtLevel.mid?'di bawah':'di atas')+' CRT 50%'+
+   (crtLevel.sweepLow||crtLevel.sweepHigh?', ada sweep CRT':'')+')',
+   crtDukung]);
+ if(konsep.punya.momentum)
+  checklist.push(['Momentum/volume aktif mendukung ('+
+   momentumRincian+')',!!momentumDukung]);
+ if(konsep.punya.target)
+  checklist.push(['Target likuiditas indikator aktif ada',
+   !!(narrative||crtLevel||konsep.nama.target.length)]);
+ checklist.push(['RR TP1 ≥ 1:1,5',rr1>=1.5]);
  const skor=checklist.filter(c=>c[1]).length;
- const valid=!tembusSL&&!tembusPoi&&bias.arah===arah&&skor>=5;
+ const totalSkor=checklist.length;
+ // Skor berbobot per indikator aktif + tingkat keyakinan.
+ const bobotPeran={bias:3,zona:3,sweep:2,konfirmasi:2,
+  target:1,momentum:1};
+ const penilaian=konsep.aktif.map(id=>{
+  const peran=Object.keys(PETA_KONSEP_SETUP).find(k=>
+   PETA_KONSEP_SETUP[k].includes(id))||'lainnya';
+  let dukung=0,alasanInd='tidak memberi arah langsung';
+  if(peran==='bias'){dukung=bias.arah===arah?1:
+    bias.arah===0?0:-1;
+   alasanInd='bias '+(bias.rincian.join(', ')||'belum jelas');}
+  else if(peran==='zona'){dukung=z.poiFresh?1:0;
+   alasanInd='zona entry '+(z.sumberZona||'aktif')+
+    (z.poiFresh?' fresh':' tersentuh');}
+  else if(peran==='sweep'){dukung=z.sweep?1:0;
+   alasanInd=z.sweep?'sweep dekat zona entry':'sweep belum ada';}
+  else if(peran==='konfirmasi'){dukung=(mss||konfirmasi)?1:0;
+   alasanInd=mss?'MSS searah':konfirmasi?
+    'candle konfirmasi searah':'konfirmasi belum ada';}
+  else if(peran==='target'){dukung=1;
+   alasanInd='target bertahap TP1/TP2 dari level aktif';}
+  else if(peran==='momentum'){
+   dukung=momentumDukung===null?0:momentumDukung?1:-1;
+   alasanInd=momentumRincian||'momentum belum jelas';}
+  if(id==='narrative'&&narrative){
+   dukung=narrative.arahTarget===arah?1:-1;
+   alasanInd='narrative '+narrative.kelas;}
+  if(id==='crt'&&crtLevel){dukung=crtDukung?1:-1;
+   alasanInd='CRT High '+formatHarga(crtLevel.high)+
+    ' / 50% '+formatHarga(crtLevel.mid)+' / Low '+
+    formatHarga(crtLevel.low);}
+  return {id:id,nama:REGISTRI_INDIKATOR[id].nama,peran:peran,
+   bobot:bobotPeran[peran]||1,dukung:dukung,alasan:alasanInd};
+ });
+ const bobotTotal=penilaian.reduce((a,y)=>a+y.bobot,0)||1;
+ const bobotDukung=penilaian.reduce((a,y)=>
+  a+(y.dukung>0?y.bobot:y.dukung<0?-y.bobot:0),0);
+ const keyakinan=Math.max(0,Math.min(100,Math.round(
+  50+50*bobotDukung/bobotTotal)));
+ const valid=!tembusSL&&!tembusPoi&&
+  (!konsep.punya.bias||bias.arah===arah)&&
+  skor>=Math.ceil(totalSkor*0.6)&&keyakinan>=55;
  const verdict=valid?(arah>0?'BUY':'SELL'):'NETRAL';
  const kurang=checklist.filter(c=>!c[1]).map(c=>c[0]);
  const alasan=tembusSL?'SL tertembus badan candle, setup '+
@@ -13674,9 +13941,11 @@ function bentukSetup(cs,s,x){
    'Setup untuk mencari POI baru)':
   tembusPoi?'POI tertembus badan candle, setup beku ini '+
    'tidak valid lagi':
-  bias.arah!==arah?'bias HTF sekarang '+
+  konsep.punya.bias&&bias.arah!==arah?
+   'bias indikator aktif sekarang '+
    (bias.arah>0?'naik':bias.arah<0?'turun':'belum jelas')+
-   ', melawan arah calon '+(arah>0?'BUY':'SELL'):
+   ' ('+(bias.rincian.join(', ')||'-')+
+   '), melawan arah calon '+(arah>0?'BUY':'SELL'):
   kurang.length?'belum terpenuhi: '+kurang.join(', '):
    'semua checklist terpenuhi';
  // Lot dari equity rupiah + risiko % + kurs USDIDR (pengaturan
@@ -13708,7 +13977,8 @@ function bentukSetup(cs,s,x){
  const iMulai=z.sweep?z.sweep.i:z.iPoi;
  const iAkhirZona=akhir+8;
  if(s.tampilZonaSetup){
-  bentuk.push({jenis:'zona',i1:z.iPoi,atas:z.aoiAtas,
+  if(konsep.aktif.includes('aoi'))
+   bentuk.push({jenis:'zona',i1:z.iPoi,atas:z.aoiAtas,
    i2:akhir,bawah:z.aoiBawah,warna:s.warnaNetral,tanpaLabel:true,alpha:0.04,
    teks:labelOn?'Setup AOI':''});
   if(z.ob)bentuk.push({jenis:'zona',i1:z.ob.i,atas:z.ob.atas,
@@ -13729,8 +13999,8 @@ function bentukSetup(cs,s,x){
    teks:labelOn?'Setup Target TP2 RR 1:'+fmtRR(rr2):''});
   bentuk.push({jenis:'zona',i1:z.iPoi,atas:z.entryAtas,
    i2:akhir,bawah:z.entryBawah,warna:warnaArah,tanpaLabel:true,alpha:0.10,
-   teks:labelOn?'Setup POI '+(z.poiFresh?'(fresh)':'(tersentuh)')+
-    ' zona entry':''});
+   teks:labelOn?'Setup '+(konsep.aktif.includes('poi')?'POI ':'')+
+    (z.poiFresh?'(fresh)':'(tersentuh)')+' zona entry':''});
  }
  if(s.tampilGarisSetup){
   const garisSetup=(p,warna,teks)=>bentuk.push(
@@ -13762,7 +14032,8 @@ function bentukSetup(cs,s,x){
  if(labelOn){
   bentuk.push({jenis:'label',i:akhir,p:z.entry,
    teks:'Setup '+verdict+(valid?'':' · calon '+
-    (arah>0?'BUY':'SELL'))+' · skor '+skor+'/8',
+    (arah>0?'BUY':'SELL'))+' · skor '+skor+'/'+totalSkor+
+    ' · yakin '+keyakinan+'%',
    warna:valid?warnaArah:s.warnaNetral,atas:arah>0});
   // Titik entry lingkaran biru kecil seperti gambar contoh.
   bentuk.push({jenis:'penanda',i:iMulai,p:z.entry,r:6,
@@ -13777,24 +14048,53 @@ function bentukSetup(cs,s,x){
   if(mss)bentuk.push({jenis:'label',i:mss.ke,p:mss.dari.p,
    teks:'Setup MSS',warna:warnaArah,atas:arah>0});
  }
- const diAoi=harga>=z.aoiBawah&&harga<=z.aoiAtas;
+ const diAoi=konsep.aktif.includes('aoi')&&
+  harga>=z.aoiBawah&&harga<=z.aoiAtas;
+ const targetLikuiditas=narrative?narrative.target:
+  crtLevel?(arah>0?crtLevel.high:crtLevel.low):null;
+ const skenarioUtama='skenario utama '+(arah>0?'BUY':'SELL')+
+  ' dari zona '+formatHarga(z.entry)+' menuju TP1 '+
+  formatHarga(tp1)+' lalu TP2 '+formatHarga(tp2)+
+  (targetLikuiditas!==null&&targetLikuiditas!==undefined?
+   ' dan target likuiditas '+formatHarga(targetLikuiditas):'');
+ const skenarioAlternatif='skenario alternatif: bila badan '+
+  'candle menembus invalidasi '+formatHarga(z.sl)+
+  ', setup batal dan arah berlawanan '+(arah>0?'SELL':'BUY')+
+  ' baru dipertimbangkan sesudah konfirmasi indikator aktif';
  return {bentuk:bentuk,
   catatan:'Setup '+verdict+' '+(valid?'valid':'belum valid')+
-   ' · skor '+skor+'/8 · checklist '+
+   ' · skor '+skor+'/'+totalSkor+' · keyakinan '+keyakinan+
+   '% (skor berbobot indikator aktif) · indikator aktif '+
+   'dipakai: '+konsep.namaAktif.join(', ')+
+   ' · penilaian per indikator: '+
+   penilaian.map(y=>(y.dukung>0?'✓ ':y.dukung<0?'✗ ':'• ')+
+    y.nama+' ['+y.peran+', bobot '+y.bobot+'] '+y.alasan)
+    .join(' · ')+
+   ' · checklist '+
    checklist.map(c=>(c[1]?'✓ ':'✗ ')+c[0]).join(' · ')+
    ' · entry '+formatHarga(z.entry)+' · SL '+
-   formatHarga(z.sl)+' · TP1 '+formatHarga(tp1)+' · TP2 '+
-   formatHarga(tp2)+' · '+lotTeks+' · harga '+
-   (diAoi?'di dalam AOI':'di luar AOI')+
+   formatHarga(z.sl)+' · target bertahap TP1 '+
+   formatHarga(tp1)+' · TP2 '+formatHarga(tp2)+' · '+lotTeks+
+   (konsep.aktif.includes('aoi')?' · harga '+
+    (diAoi?'di dalam AOI':'di luar AOI'):'')+
    (narrative?' · narrative '+narrative.kelas+
     ' target '+formatHarga(narrative.target):'')+
-   ' · '+alasan+
-   ' · setup beku di POI, tidak bergeser mengikuti harga'+
+   (crtLevel?' · CRT High '+formatHarga(crtLevel.high)+
+    ' 50% '+formatHarga(crtLevel.mid)+' Low '+
+    formatHarga(crtLevel.low):'')+
+   ' · '+skenarioUtama+' · '+skenarioAlternatif+
+   ' · invalidasi: badan candle menembus '+
+   formatHarga(z.sl)+' (BROKEN) · '+alasan+
+   ' · setup mengikuti indikator aktif dan membeku di zona '+
+   'entry selama indikator aktif tidak berubah'+
    ' · analisis saja, bukan perintah entry.'};
 }
 daftarIndBaru('setup','Setup (Entry/SL/TP)','ALCHEMIST',
- 'Setup lengkap di chart: bias HTF, POI/AOI fresh terdekat, '+
- 'OB/FVG sejajar, sweep, MSS/konfirmasi, zona hijau besar '+
+ 'Setup mengikuti indikator yang dipasang: hanya indikator '+
+ 'aktif yang dipakai untuk bias, zona entry, sweep, '+
+ 'konfirmasi, narrative, CRT, momentum/volume, target dan '+
+ 'skor berbobot + keyakinan + skenario utama/alternatif + '+
+ 'invalidasi. Zona hijau besar '+
  'entry ke target TP2, zona merah muda entry ke SL, garis '+
  'putus-putus entry menuju target, penanda SWEPT/BROKEN, '+
  'label harga entry/SL/TP di skala kanan, label '+
