@@ -1061,10 +1061,11 @@ def main():
                   "Magnet Kuat", "tren-regresi", "pitchfork",
                   "posisi-pembelian", "objek-gambar",
                   "undoObjek", "redoObjek")))
-        catat("Zona 2 navigasi bawah lima tab + halaman",
+        catat("Zona 2 navigasi bawah enam tab + halaman",
               all(x in isi_index for x in (
                   'id="nav-bawah"', "Daftar Pantau", "Jelajahi",
-                  "Berita", "Profil", "bukaTabBawah",
+                  "Berita", "Kalender", "Profil", "bukaTabBawah",
+                  'data-tab="kalender"', "bukaTabBawah('kalender')",
                   "renderHalamanTab", "ikonInstrumen",
                   "Pusat analisis", "📰 Berita",
                   "Dipublikasikan lokal", "Paket Anda",
@@ -1576,6 +1577,33 @@ def main():
               and 'data-tab="komunitas"' not in isi_index
               and 'id="rel-komunitas"' not in isi_index
               and ">Komunitas</button>" not in isi_index)
+        seg_berita = isi_index.split(
+            "function htmlMenuBerita", 1)[1].split(
+            "function htmlMenuKalender", 1)[0]
+        seg_kalender = isi_index.split(
+            "function htmlMenuKalender", 1)[1].split(
+            "async function isiBeritaTerkini", 1)[0]
+        catat("Kalender ekonomi menu sendiri terpisah dari Berita",
+              "Kalender ekonomi" not in seg_berita
+              and "isi-kalender" not in seg_berita
+              and all(x in seg_kalender for x in (
+                  "Kalender ekonomi", "Semua impact", "USD saja",
+                  "7 hari ke depan", "diperiksa-kalender-"))
+              and all(x in isi_index for x in (
+                  'data-tab="kalender"',
+                  "bukaTabBawah('kalender')",
+                  'id="tab-kalender-panel"',
+                  "bukaPanel('kalender-panel')",
+                  'id="panel-kalender-panel"',
+                  'id="isi-kalender-panel"',
+                  "renderKalenderPanel", "pasangMenuKalender",
+                  "htmlMenuKalender", "segarkanMenuKalender",
+                  "isi-kalender-halaman",
+                  "🗓 Kalender ekonomi",
+                  "Menu sendiri, terpisah dari Berita",
+                  "kartu('🗓','Kalender ekonomi','kalender')",
+                  "mulaiSegarBerita(prefix,'kalender')",
+                  "mulaiSegarBerita(prefix,'berita')")))
         isi_server = (Path(__file__).parent /
                       "server-exness.py").read_text()
         catat("server berita RSS publik cache 15 detik + cek versi",
