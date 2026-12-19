@@ -55,6 +55,11 @@ border-radius:4px;color:#d1d4dc;font-size:16px;cursor:pointer;flex:none}
 #tengah{display:flex;flex-direction:column;min-width:0;min-height:0;
 background:#131722}
 #bungkus-chart{position:relative;flex:1;min-height:220px}
+#bungkus-chart.penuh-cadangan{position:fixed;inset:0;z-index:90;
+background:#131722}
+#tombol-keluar-penuh{position:absolute;top:8px;right:8px;z-index:95;
+background:#1e222d;color:#d1d4dc;border:1px solid #363c4e;
+border-radius:6px;padding:8px 10px;cursor:pointer}
 canvas#chart{position:absolute;inset:0;width:100%;height:100%;display:block;
 touch-action:none;cursor:grab}
 canvas#chart:active{cursor:grabbing}
@@ -1029,6 +1034,8 @@ document.addEventListener('DOMContentLoaded',()=>{
           <div id="legenda-paper"></div>
           <div id="legenda-indikator"></div>
         </div>
+        <button id="tombol-keluar-penuh" hidden
+          onclick="layarPenuh()">✕ Keluar layar penuh</button>
         <button id="tombol-coba-candle" hidden
           onclick="muatRiwayat()">↻ Coba lagi muat candle</button>
         <button id="tombol-lompat" title="Lompat ke harga terakhir"
@@ -1653,6 +1660,12 @@ let perubahanHarian={},muatKe=0,memuatCandle=false;
 let cacheCandleHalaman={};
 const PUBLIK_BINANCE={BTCUSD:'BTCUSDT',BTCUSDT:'BTCUSDT',
   ETHUSD:'ETHUSDT',XAUUSD:'PAXGUSDT',SOLUSD:'SOLUSDT',XRPUSD:'XRPUSDT'};
+// Candle publik Yahoo Finance lewat server untuk simbol tanpa candle
+// Exness terbukti (VIX/AAPL/TSLA/NFLX) dan watchlist lain; tertunda,
+// berlabel sumber, bukan candle akun Exness.
+const PUBLIK_YAHOO_HALAMAN=['US500','USTEC','US30','VIX','AAPL','TSLA',
+ 'NFLX','DXY','USOIL','XAGUSD','EURUSD','GBPUSD','USDJPY','XAUUSD',
+ 'BTCUSD','BTCUSDT','ETHUSD','SOLUSD','XRPUSD'];
 let favorit=['BTCUSD','XAUUSD','ETHUSD','EURUSD','USTEC'];
 try{const f=JSON.parse(localStorage.getItem('favorit-instrumen')||'null');
   if(Array.isArray(f)&&f.length)favorit=f;}catch(e){}
@@ -1732,10 +1745,30 @@ function bukaPanel(nama){
  if(zona3)renderPanelZona3(nama);
  setTimeout(()=>{gambar();},240);
 }
+function segarkanComboboxWatchlist(){
+  const sel=document.getElementById('pilih-watchlist');
+  if(!sel||typeof daftarKhusus!=='function')return;
+  const khusus=daftarKhusus();
+  const nilai=['utama','red'].concat(khusus.map(d=>d.id));
+  const kini=[...sel.options].map(o=>o.value);
+  if(kini.join('|')!==nilai.join('|')){
+   sel.innerHTML='<option value="utama">Watchlist</option>'+
+    '<option value="red">Red list</option>'+
+    khusus.map(d=>'<option value="'+escHtml(d.id)+'">'+
+     escHtml(d.nama)+'</option>').join('');
+  }
+  if(!nilai.includes(watchlistAktif))watchlistAktif='utama';
+  sel.value=watchlistAktif;
+  const judul=document.getElementById('judul-watchlist');
+  if(judul)judul.textContent=watchlistAktif==='red'?'Red list':
+   watchlistAktif==='utama'?'Watchlist':
+   (khusus.find(d=>d.id===watchlistAktif)||{}).nama||'Watchlist';
+}
 function gantiWatchlist(nilai){
   watchlistAktif=nilai;
-  document.getElementById('judul-watchlist').textContent=
-    nilai==='red'?'Red list':'Watchlist';
+  if(typeof daftarAktifZ5!=='undefined'){
+   daftarAktifZ5=nilai;tulisSimpan('daftar-aktif',nilai);}
+  segarkanComboboxWatchlist();
   gambarWatchlist();
 }
 function toggleBagian(bagian){
@@ -1919,9 +1952,10 @@ function perbaruiLabelSumber(){
      memuatCandle?'Memuat candle…':
      terhubungExness?
       'WebSocket Exness akun Anda — menunggu tick pertama':
+     (candles.length&&sumberCandle==='tick')?
+      'Candle '+tfNama(tfLabel)+' diisi harga terakhir tiap detik':
      (candles.length&&sumberCandle==='publik')?
-      ((pairAktif==='XAUUSD'?'Candle publik Binance PAXG (proksi emas)'
-        :'Candle publik Binance')+' · '+tfNama(tfLabel)+
+      ((labelSumberCandle||'Candle publik berlabel')+
        ' — sambungkan kunci Exness untuk harga akun Anda'):
       'Belum tersambung kunci Exness — harga akun Anda belum tampil';
     return;}
@@ -2003,11 +2037,37 @@ function mulaiCandleDetik(){
  // berlabel) dan diperbarui tiap detik supaya chart tidak kosong
  // saat pasar sepi/akhir pekan/belum sambung kunci.
  if(timerDetik)clearInterval(timerDetik);
+ let mintaHarga=false;
  const catat=()=>{
   if(!tfLabel.startsWith('S')||sumberCandle!=='tick'){
    clearInterval(timerDetik);timerDetik=null;return;}
-  const h=hargaTerakhir(pairAktif);
-  if(h&&isFinite(h.harga))catatTickDetik(h.harga);
+  let h=hargaTerakhir(pairAktif);
+  if(!h||!isFinite(h.harga)){
+   // Harga terakhir belum ada di halaman (kunci belum tersambung
+   // dan harga publik belum termuat): minta sekali, jangan kosong.
+   const cache=cacheCandleHalaman[pairAktif+'|M1']||
+    cacheCandleHalaman[pairAktif+'|M5'];
+   if(cache&&cache.candles.length)
+    h={harga:cache.candles[cache.candles.length-1].c};
+   else if(!mintaHarga){mintaHarga=true;
+    muatHargaPublik().then(()=>{mintaHarga=false;catat();});}
+  }
+  if(h&&isFinite(h.harga)){
+   // Isi awal datar dari harga terakhir supaya chart detik tidak
+   // hampir kosong; dilabeli jujur di sumber, bukan riwayat tick.
+   if(!candles.length){
+    const langkah=TF_MS[tfLabel]||5000,kini=Date.now();
+    const awal=Math.floor(kini/langkah)*langkah;
+    for(let i=59;i>=1;i--)
+     candles.push({t:awal-i*langkah,o:h.harga,h:h.harga,
+      l:h.harga,c:h.harga,v:0});
+   }
+   catatTickDetik(h.harga);
+   const wadah=document.getElementById('setup');
+   if(wadah&&/menunggu tick/.test(wadah.textContent))
+    wadah.textContent=labelAktif+': candle '+tfNama(tfLabel)+
+     ' berjalan dari harga terakhir, diperbarui tiap detik.';
+  }
  };
  catat();
  timerDetik=setInterval(catat,1000);
@@ -2467,7 +2527,39 @@ function isiBarisWatch(label,feed){
     kelas:kelas};
 }
 function gambarWatchlist(){
+  segarkanComboboxWatchlist();
   const wadah=document.getElementById('isi-watchlist');
+  if(watchlistAktif!=='utama'&&watchlistAktif!=='red'){
+    const d=(typeof daftarKhusus==='function'?daftarKhusus():[])
+     .find(x=>x.id===watchlistAktif);
+    if(!d){watchlistAktif='utama';}
+    else{
+     if(!d.simbol.length){
+      wadah.innerHTML='<div class="kosong">Daftar '+
+       escHtml(d.nama)+' kosong.<br><span class="sub">Tekan ＋ di '+
+       'Daftar Pantau untuk menambah simbol.</span></div>';
+      return;}
+     let htmlK='<div class="kolom-watchlist"><span>Symbol</span>'+
+      '<span style="text-align:right">Last</span>'+
+      '<span style="text-align:right">Chg</span>'+
+      '<span style="text-align:right">Chg%</span></div>';
+     for(const sm of d.simbol){
+      const isi=isiBarisWatch(sm.label,sm.feed);
+      htmlK+='<div class="baris-watch" data-label="'+sm.label+
+       '" data-feed="'+(sm.feed||'')+'" onclick="pilihWatch(\''+
+       sm.label+'\',\''+(sm.feed||'')+'\',\''+
+       String(sm.nama).replace(/'/g,"\\'")+'\')">'+
+       '<span><span class="simbol">'+sm.label+'</span>'+
+       '<span class="nama">'+escHtml(sm.nama)+'</span>'+
+       '<span class="bidask-kecil">'+isi.bidask+'</span></span>'+
+       '<span class="harga">'+isi.harga+'</span>'+
+       '<span class="ubah '+isi.kelas+'">'+isi.chg+'</span>'+
+       '<span class="ubah '+isi.kelas+'">'+isi.persen+'</span></div>';
+     }
+     wadah.innerHTML=htmlK;
+     return;
+    }
+  }
   if(watchlistAktif==='red'){
     const red=(daftarPantauUtama||muatDaftarPantauUtama()).red;
     if(!red.length){
@@ -2631,32 +2723,17 @@ async function muatRiwayat(percobaan){
     pakaiCacheCandleHalaman('menyegarkan candle…');
     memuatCandle=false;galatCandle='';
   }
-  if(['VIX','AAPL','TSLA','NFLX'].includes(labelAktif)&&
-     !tickExness[pairAktif]){
-    // Candle Exness belum terbukti untuk simbol ini; harga publik
-    // Yahoo Finance tampil berlabel, candle tidak dipalsukan.
-    const h=hargaTerakhir(pairAktif);
-    document.getElementById('harga').textContent=
-      h?Number(h.harga).toLocaleString('en-US'):'-';
-    document.getElementById('bidask').textContent='';
-    document.getElementById('sumber').textContent=
-      labelAktif+': harga publik Yahoo Finance (tertunda), candle '+
-      'Exness belum tersedia di akun Anda';
-    memuatCandle=false;
-    tampilGalatCandle('candle Exness belum tersedia untuk '+
-      labelAktif+'; harga publik Yahoo Finance tampil di Daftar '+
-      'Pantau dan bilah atas, berlabel sumber.');
-    if(typeof renderAnalisis==='function')renderAnalisis();
-    return;
-  }
+  // VIX/AAPL/TSLA/NFLX: candle Exness belum terbukti di akun ini,
+  // jadi candle publik Yahoo Finance (tertunda, berlabel) dipakai
+  // lewat jalur cadangan publik di bawah, bukan dikosongkan.
   if(tfLabel.startsWith('S')){
     // Detik: tanpa riwayat, dibangun dari tick mulai sekarang.
     candles=[];sumberCandle='tick';galatCandle='';memuatCandle=false;
     document.getElementById('sumber').textContent=
-      'Candle '+tfNama(tfLabel)+' dibangun dari harga terakhir '+
+      'Candle '+tfNama(tfLabel)+' diisi harga terakhir tiap detik '+
       '(tick Exness akun Anda, atau harga publik berlabel bila '+
-      'belum tersambung) sejak timeframe dipilih — riwayat detik '+
-      'belum tersedia, pasar sepi tampak datar apa adanya';
+      'belum tersambung); isian awal datar dari harga terakhir, '+
+      'bukan riwayat tick — riwayat detik belum tersedia';
     mulaiCandleDetik();
     gambar();gambarLegenda();
     const wadahDetik=document.getElementById('setup');
@@ -2701,12 +2778,16 @@ async function muatRiwayat(percobaan){
   // awal tidak menunggu Exness lambat/502 sampai ~1 menit. Bila
   // cadangan tampil dulu labelnya jujur "cadangan, menyegarkan
   // Exness"; candle Exness menggantikannya begitu tiba.
-  const janjiPublik=(PUBLIK_BINANCE[pairAktif]&&
+  const janjiPublik=((PUBLIK_BINANCE[pairAktif]||
+    PUBLIK_YAHOO_HALAMAN.includes(pairAktif))&&
     TF_PETA[tfLabel].binance)?ambilPublik(300).then(hasil=>{
       if(ke===muatKe&&!exnessSelesai){
         cadanganTampil=true;
         tampilCandleBaru(hasil.daftar,'publik',
-          hasil.label+' — cadangan, menyegarkan Exness…');
+          hasil.label+(CANDLE_EXNESS.includes(pairMinta)?
+           ' — cadangan, menyegarkan Exness…':
+           ' (tertunda) — candle Exness belum tersedia untuk '+
+           labelAktif));
       }
       return hasil;
     }).catch(e=>({galat:String(e.message||e)})):null;
@@ -4312,6 +4393,7 @@ const JENIS_SINKRON=['objek-gambar','alert-harga','tata-letak',
  'profil-pengaturan','trade-paper','copilot-lokal','obrolan-lokal',
  'notifikasi-dibaca','jam-dagang','log-alert','penyaring-pine'];
 let antreSimpanServer={},timerSimpanServer=null,sinkronSiap=false;
+let simpanServerBerjalan=false;
 let statusSimpanTeks='',timerSimpanUlang=null;
 function statusSimpan(teks){
  statusSimpanTeks=teks;
@@ -4321,14 +4403,23 @@ function statusSimpan(teks){
    el.style.color=/gagal|ditolak/.test(teks)?'#f7b731':'';}});}
 function jadwalSimpanServer(jenis,nilai){
  if(!JENIS_SINKRON.includes(jenis))return;
- antreSimpanServer[jenis]=nilai;
+ // Salinan beku: mutasi berikutnya tidak mengubah versi yang
+ // sedang dikirim, dan kiriman diserialkan (lihat bawah) supaya
+ // versi lama tidak menimpa versi baru di server (balapan simpan
+ // tambah instrumen/folder pada retest Corvus).
+ try{antreSimpanServer[jenis]=JSON.parse(JSON.stringify(nilai));}
+ catch(e){antreSimpanServer[jenis]=nilai;}
  if(!sinkronSiap||!indPengguna||indPengguna==='tamu')return;
  statusSimpan('· menyimpan…');
  clearTimeout(timerSimpanServer);
  timerSimpanServer=setTimeout(kirimSimpanServer,700);}
 async function kirimSimpanServer(){
+ // Satu kiriman pada satu waktu: kiriman kedua menunggu yang
+ // pertama selesai, jadi urutan sampai di server = urutan ubah.
+ if(simpanServerBerjalan)return;
  const data=antreSimpanServer;antreSimpanServer={};
  if(!Object.keys(data).length)return;
+ simpanServerBerjalan=true;
  try{
   const r=await fetch('/api/data-pengguna',{method:'POST',
    headers:{'Content-Type':'application/json'},
@@ -4343,13 +4434,24 @@ async function kirimSimpanServer(){
    ditolak.map(x=>x.jenis+' ('+x.alasan+')').join(', '):
    '· tersimpan di server');
  }catch(e){
-  Object.assign(antreSimpanServer,data);
+  // Antre ulang hanya jenis yang belum digantikan versi lebih baru.
+  Object.keys(data).forEach(k=>{
+   if(!(k in antreSimpanServer))antreSimpanServer[k]=data[k];});
   statusSimpan('· tersimpan lokal, server gagal ('+
    String(e.message||e)+') — dicoba lagi otomatis');
   clearTimeout(timerSimpanUlang);
-  timerSimpanUlang=setTimeout(()=>{
+  timerSimpanUlang=setTimeout(()=>{timerSimpanUlang=null;
    if(sinkronSiap&&Object.keys(antreSimpanServer).length)
     kirimSimpanServer();},8000);
+ }finally{
+  simpanServerBerjalan=false;
+  // Perubahan yang masuk selama kiriman berjalan dikirim sekarang,
+  // sesudah versi sebelumnya terbukti sampai (atau gagal antre ulang
+  // hanya bila tidak ada versi lebih baru menunggu).
+  if(sinkronSiap&&Object.keys(antreSimpanServer).length&&
+     !timerSimpanUlang){
+   clearTimeout(timerSimpanServer);
+   timerSimpanServer=setTimeout(kirimSimpanServer,150);}
  }}
 function tulisSimpan(jenis,nilai){try{localStorage.setItem(
  kunciPengguna(jenis),JSON.stringify(nilai));}catch(e){}
@@ -4369,6 +4471,7 @@ async function muatDataServer(nama){
   const d=await r.json();const data=d.data||{};
   if(Object.keys(data).length){
    Object.keys(data).forEach(jenis=>{
+    if(jenis in antreSimpanServer)return;
     try{localStorage.setItem(kunciLokalJenis(jenis),
      jenis==='legenda-lipat'?(data[jenis]?'1':'0'):
      JSON.stringify(data[jenis]));}catch(e){}});
@@ -4544,17 +4647,33 @@ function resetAturChart(){
 }
 async function layarPenuh(){
  const el=document.getElementById('bungkus-chart');
+ const tombol=document.getElementById('tombol-keluar-penuh');
+ const cadangan=el.classList.contains('penuh-cadangan');
  try{
-  if(document.fullscreenElement)await document.exitFullscreen();
-  else if(el.requestFullscreen)await el.requestFullscreen();
-  else throw new Error('tidak didukung');
-  tampilStatus(document.fullscreenElement?
-   'Layar penuh chart aktif. Ketuk lagi untuk keluar.':
-   'Keluar dari layar penuh.');
+  if(document.fullscreenElement){
+   await document.exitFullscreen();
+   tampilStatus('Keluar dari layar penuh.');
+  }else if(cadangan){
+   el.classList.remove('penuh-cadangan');
+   if(tombol)tombol.hidden=true;
+   tampilStatus('Keluar dari tampilan penuh cadangan.');
+  }else{
+   const minta=el.requestFullscreen||el.webkitRequestFullscreen;
+   if(!minta)throw new Error('tidak didukung browser/app ini');
+   await minta.call(el);
+   if(!document.fullscreenElement&&!document.webkitFullscreenElement)
+    throw new Error('ditolak browser');
+   tampilStatus('Layar penuh chart aktif. Ketuk lagi untuk keluar.');
+  }
  }catch(e){
-  tampilStatus('Layar penuh tidak bisa dibuka di browser/app ini '+
-   '('+String(e.message||e)+'). Chart tetap tampil penuh di tab '+
-   'Chart; putar HP mendatar untuk tampilan lebih lebar.');
+  // Jalan cadangan: chart memenuhi jendela halaman (bukan layar
+  // penuh sistem), status jujur, tombol keluar selalu terlihat.
+  el.classList.add('penuh-cadangan');
+  if(tombol)tombol.hidden=false;
+  tampilStatus('Layar penuh sistem ditolak browser ('+
+   String(e.message||e)+'); tampilan penuh cadangan aktif — '+
+   'chart memenuhi jendela, ketuk ✕ untuk keluar, putar HP '+
+   'mendatar untuk lebih lebar.');
  }
  setTimeout(gambar,300);
 }
@@ -4936,7 +5055,8 @@ function labelAktual(e){
  if(e&&e.actual!==undefined&&e.actual!==null&&
     String(e.actual).trim()!=='')return String(e.actual);
  const t=e?new Date(e.date).getTime():0;
- return t>Date.now()?'belum rilis':'belum tersedia';}
+ return t>Date.now()?'belum rilis':
+  'tidak disediakan sumber kalender ini';}
 function statusKalender(events){
  const sumber=(events&&events.sumber)||
   'Kalender ekonomi publik lewat server';
@@ -9840,7 +9960,9 @@ function htmlDaftarPantau(){
  if(daftarAktifZ5!=='utama'){
   const d=daftarKhusus().find(x=>x.id===daftarAktifZ5);
   if(!d){daftarAktifZ5='utama';return htmlDaftarPantau();}
-  html+='<div class="bagian-halaman">'+escHtml(d.nama)+'</div>';
+  html+='<div class="bagian-halaman">'+escHtml(d.nama)+
+   ' <button class="chip-daftar" onclick="hapusDaftarKhusus(\''+
+   d.id+'\')">🗑 Hapus daftar ini</button></div>';
   if(!d.simbol.length)html+='<p class="sub">Daftar ini kosong. '+
    'Tekan ＋ untuk menambah simbol dari katalog.</p>';
   for(const s of d.simbol)
@@ -9883,13 +10005,20 @@ function gambarMenuDaftarPantau(){
   (daftarAktifZ5===id?'✓ ':'')+escHtml(nama)+'</div>';
  w.innerHTML='<h4>Daftar pantauan</h4>'+baris('utama','Watchlist')+
   baris('red','Red list')+
-  daftarKhusus().map(d=>baris(d.id,d.nama)).join('')+
+  daftarKhusus().map(d=>'<div style="display:flex;align-items:center">'+
+   '<div style="flex:1">'+baris(d.id,d.nama)+'</div>'+
+   '<button class="alat" title="Hapus daftar '+escHtml(d.nama)+
+   '" aria-label="Hapus daftar '+escHtml(d.nama)+
+   '" onclick="event.stopPropagation();hapusDaftarKhusus(\''+
+   d.id+'\')">🗑</button></div>').join('')+
   '<div class="baris-menu" onclick="tambahDaftarKhusus()">'+
   '+ Tambahkan daftar</div>'+
   '<p class="sub">Daftar khusus tersimpan di akun Anda.</p>';
 }
 function pilihDaftarPantau(id){
- daftarAktifZ5=id;tulisSimpan('daftar-aktif',id);
+ daftarAktifZ5=id;watchlistAktif=id;
+ tulisSimpan('daftar-aktif',id);
+ segarkanComboboxWatchlist();gambarWatchlist();
  document.querySelectorAll('.menu-melayang')
   .forEach(m=>m.hidden=true);
  renderHalamanTab('daftar');
@@ -9904,6 +10033,22 @@ async function tambahDaftarKhusus(){
  daftar.push({id:id,nama:nama.trim().slice(0,40),simbol:[]});
  tulisSimpan('daftar-khusus',daftar);
  pilihDaftarPantau(id);
+ tampilStatus('Daftar '+nama.trim().slice(0,40)+
+  ' dibuat dan tersimpan di akun Anda.');
+}
+async function hapusDaftarKhusus(id){
+ const daftar=daftarKhusus();
+ const d=daftar.find(x=>x.id===id);
+ if(!d)return;
+ if(!await dialogKonfirmasi('Hapus daftar pantauan "'+d.nama+
+   '" beserta '+d.simbol.length+' simbol di dalamnya?'))return;
+ tulisSimpan('daftar-khusus',daftar.filter(x=>x.id!==id));
+ document.querySelectorAll('.menu-melayang')
+  .forEach(m=>m.hidden=true);
+ if(daftarAktifZ5===id)pilihDaftarPantau('utama');
+ else{segarkanComboboxWatchlist();gambarWatchlist();
+  if(tabBawahAktif==='daftar')renderHalamanTab('daftar');}
+ tampilStatus('Daftar '+d.nama+' dihapus.');
 }
 let cariTambahPantau='';
 const LABEL_DARI_FEED={US500:'SPX',USTEC:'NDQ',US30:'DJI',
