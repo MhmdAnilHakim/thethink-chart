@@ -171,6 +171,47 @@ def main():
               and json.loads(isi).get("retry_after", 0) > 0,
               f"kode={kode_salah}+{kode}")
 
+        # IP asli di belakang Funnel/tunnel: lockout per akun+IP asli,
+        # bukan ember bersama 127.0.0.1. X-Forwarded-For dari proksi
+        # loopback dipercaya, entri terakhir yang dipakai.
+        def masuk_xff(nama, xff):
+            return minta("POST", "/api/masuk",
+                         {"nama": nama, "sandi": "sandi-salah-1"},
+                         kepala_tambahan={
+                             "X-Forwarded-For": xff,
+                             "Host": "thethink-chart.finch-ghoul.ts.net"})[0]
+        kode_x = [masuk_xff("korban2", "203.0.113.7") for _ in range(5)]
+        catat("lockout IP asli: 5x gagal dari satu IP, ke-6 429",
+              kode_x == [401] * 5
+              and masuk_xff("korban2", "203.0.113.7") == 429)
+        catat("lockout tidak menular ke IP asli lain (bukan ember bersama)",
+              masuk_xff("korban2", "203.0.113.8") == 401)
+        catat("prefix XFF palsu diabaikan, entri terakhir proksi yang dipakai",
+              masuk_xff("korban2", "198.51.100.99, 203.0.113.7") == 429)
+        catat("entri XFF tidak sah dilewati, IP sah terakhir dipakai",
+              masuk_xff("korban2", "bukan-ip, 203.0.113.10") == 401)
+        # Jalur tunnel (Host bukan Funnel): XFF kiriman klien diabaikan,
+        # lockout memakai IP peer bersama — XFF palsu berganti tetap
+        # terkunci pada percobaan ke-6.
+        kode_t = [minta("POST", "/api/masuk",
+                        {"nama": "korban3", "sandi": "sandi-salah-1"},
+                        sumber="127.0.0.2",
+                        kepala_tambahan={
+                            "X-Forwarded-For": f"198.51.100.{20+i}"})[0]
+                  for i in range(6)]
+        catat("XFF palsu lewat tunnel diabaikan, lockout peer tetap 429",
+              kode_t == [401] * 5 + [429], f"kode={kode_t}")
+        # Regex nama fullmatch: sisipan apa pun ditolak.
+        for nama_jahat in ("abc\ndef", "abc def", "abc!", "ab"):
+            kode_n, _, _ = minta(
+                "POST", "/api/daftar",
+                {"nama": nama_jahat, "sandi": "sandi-panjang-1"},
+                kepala_tambahan={
+                    "X-Forwarded-For": "203.0.113.9",
+                    "Host": "thethink-chart.finch-ghoul.ts.net"})
+            catat(f"nama sisipan ditolak 400 (fullmatch): {nama_jahat!r}",
+                  kode_n == 400, f"kode={kode_n}")
+
         kode, _, kepala = minta("POST", "/api/daftar",
                                 {"nama": "pengguna_a",
                                  "sandi": "sandi-uji-a-123"})
@@ -194,6 +235,13 @@ def main():
         kode, isi, _ = minta("GET", "/", cookie=cookie_a)
         catat("halaman utama sesudah masuk = chart",
               kode == 200 and "<canvas" in isi)
+        catat("login dulu: gerbang Masuk statis sebelum aplikasi, "
+              "aplikasi tersembunyi sebelum sesi terkonfirmasi",
+              '<body class="belum-masuk">' in isi
+              and "body.belum-masuk #aplikasi{visibility:hidden}" in isi
+              and isi.index('id="masuk-halaman"')
+              < isi.index('id="aplikasi"')
+              and "gerbangTerbuka();bukaTabBawah('daftar')" in isi)
         catat("chart punya formulir kunci + panel berhasil tersembunyi "
               "+ tombol Putuskan/Hapus kunci",
               'id="form-kunci"' in isi
