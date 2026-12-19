@@ -925,7 +925,16 @@ font-variant-numeric:tabular-nums}
   #tombol-rentang-hp{display:block;flex:none;font-weight:700}
   #bilah-bawah .tf-fav-lama{display:none}
 }
-</style></head><body class="belum-masuk">
+/* Bilah bawah chart hanya tampil di menu Chart (THETHINK
+   2026-12-20): di menu lain bilah itu disembunyikan dan ruangnya
+   dikembalikan ke halaman tab, navigasi bawah tetap tampil. */
+body:not([data-tab-bawah="chart"]) #bilah-bawah{display:none}
+body:not([data-tab-bawah="chart"]) #aplikasi{
+ grid-template-rows:48px 1fr 56px}
+body:not([data-tab-bawah="chart"]) #halaman-tab{bottom:56px}
+@media(max-width:760px){
+ body:not([data-tab-bawah="chart"]) #panel-kanan{bottom:56px}}
+</style></head><body class="belum-masuk" data-tab-bawah="daftar">
 <div id="masuk-halaman"><div style="background:#1e222d;border:1px solid #2a2e39;border-radius:10px;padding:22px;width:100%;max-width:380px;color:#d1d4dc"><div style="font-weight:800;color:#fff;font-size:20px">THETHINK<span style="color:#2962ff">·</span>CHART</div><p class="sub">Masuk dengan akun halaman ini. Data dari server HP; kunci Exness tersimpan terenkripsi di server HP, bukan di GitHub.</p><p class="sub" id="masuk-alamat-server">Server HP: mencari alamat… Tidak perlu mengisi alamat apa pun.</p><input id="masuk-nama" placeholder="Nama pengguna" autocomplete="username" style="width:100%;padding:12px;margin:6px 0;background:#131722;color:#d1d4dc;border:1px solid #363c4e;border-radius:6px"><input id="masuk-sandi" type="password" placeholder="Kata sandi" autocomplete="current-password" style="width:100%;padding:12px;margin:6px 0;background:#131722;color:#d1d4dc;border:1px solid #363c4e;border-radius:6px"><p class="sub" id="masuk-pesan" style="color:#f23645">Memeriksa sesi…</p><button style="width:100%;padding:12px;background:#2962ff;color:#fff;border:0;border-radius:6px;font-size:15px" onclick="kirimMasukHalaman('masuk')">Masuk</button><button style="width:100%;padding:12px;margin-top:8px;background:transparent;color:#d1d4dc;border:1px solid #363c4e;border-radius:6px" onclick="kirimMasukHalaman('daftar')">Daftar akun baru</button><button id="tombol-pasang" hidden style="width:100%;padding:12px;margin-top:8px;background:transparent;color:#2962ff;border:1px solid #2962ff;border-radius:6px" onclick="pasangAplikasi()">📲 Pasang aplikasi THETHINK CHART</button></div></div>
 <script>
 // Penahan sampai skrip utama termuat; fungsi aslinya menimpa ini.
@@ -7175,6 +7184,8 @@ function ikonInstrumen(label){
 }
 function bukaTabBawah(tab){
  tabBawahAktif=tab;
+ // Bilah bawah chart hanya di menu Chart; CSS membaca tanda ini.
+ document.body.dataset.tabBawah=tab;
  document.querySelectorAll('#nav-bawah button').forEach(b=>
   b.classList.toggle('aktif',b.dataset.tab===tab||
    (tab==='analisis'&&b.dataset.tab==='chart')));
@@ -10259,6 +10270,7 @@ document.addEventListener('pointerdown',e=>{
 // ---------- Finansial & Prakiraan dari data yang ada ----------
 function bukaInfoJelajahi(jenis){
  tabBawahAktif='jelajahi';
+ document.body.dataset.tabBawah='jelajahi';
  const w=document.getElementById('halaman-tab');
  w.hidden=false;
  const kembali='<button class="chip-daftar" '+
