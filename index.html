@@ -1293,7 +1293,8 @@ function alamatTunnelSah(nilai){
  try{const u=new URL(String(nilai||'').trim());
   if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)
    return '';
-  if(!/^[a-z0-9]+\.app\.lhr\.life$/.test(u.hostname))return '';
+  if(!/^[a-z0-9]+\.app\.lhr\.life$/.test(u.hostname)&&
+     u.hostname!=='thethink-chart.finch-ghoul.ts.net')return '';
   return u.origin;}catch(e){return '';}}
 function simpanAlamatServer(nilai,manual){
  alamatServer=String(nilai||'').trim().replace(/\/$/,'');
