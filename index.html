@@ -1307,10 +1307,25 @@ function simpanAlamatServer(nilai,manual){
  if(alamatManual&&typeof jadwalSimpanServer==='function')
   jadwalSimpanServer('alamat-server',alamatServer);
  return alamatServer;}
-let janjiAlamatServer=null;
+let janjiAlamatServer=null,alamatServerSehat=false;
+async function probeAlamatServer(alamat){
+ if(!alamat)return false;
+ const kontrol=('AbortController' in window)?new AbortController():null;
+ const batas=kontrol?setTimeout(()=>kontrol.abort(),20000):null;
+ try{
+  const r=await fetchAsli(alamat+'/api/status',
+   {cache:'no-store',credentials:'omit',
+    signal:kontrol?kontrol.signal:undefined});
+  // 401 = server produk hidup tapi belum masuk; 200 = sesi sah.
+  // 502/503 dari tunnel = alamat basi/mati, bukan server produk.
+  return r.status===401||r.status===200;
+ }catch(e){return false;}
+ finally{if(batas)clearTimeout(batas);}}
 async function temukanAlamatServerOtomatis(){
  if(!diGitHubPages()){statusAlamatServer='server ini (langsung)';
-  return alamatServer;}
+  alamatServerSehat=true;return alamatServer;}
+ statusAlamatServer='mencari alamat server HP terbaru…';
+ segarkanTeksAlamatMasuk();
  try{
   const r=await fetchAsli('server.json?ts='+Date.now(),
    {cache:'no-store',credentials:'omit'});
@@ -1319,14 +1334,34 @@ async function temukanAlamatServerOtomatis(){
   const sah=alamatTunnelSah(d&&(d.alamat||d.url));
   if(!sah)throw new Error('alamat belum terbit');
   alamatOtomatis=sah;
-  statusAlamatServer='terhubung otomatis ke server HP';
-  if(!alamatManual&&alamatServer!==sah)simpanAlamatServer(sah,false);
+  statusAlamatServer='memeriksa kesehatan server HP…';
+  segarkanTeksAlamatMasuk();
+  alamatServerSehat=await probeAlamatServer(sah);
+  if(alamatServerSehat){
+   statusAlamatServer='terhubung otomatis ke server HP (terverifikasi)';
+   if(!alamatManual&&alamatServer!==sah)simpanAlamatServer(sah,false);
+  }else{
+   statusAlamatServer='alamat server HP terbit belum terjangkau '+
+    '(mungkin baru berganti); mencari lagi otomatis…';
+   // Jangan kunci alamat basi sebagai alamat aktif bila ada alamat
+   // lain yang masih sehat; bila belum ada, pakai terbitan ini
+   // sebagai kandidat sambil terus dicari ulang.
+   if(!alamatManual&&!alamatServer)simpanAlamatServer(sah,false);
+  }
+  segarkanTeksAlamatMasuk();
   return alamatServer;
  }catch(e){
+  alamatServerSehat=false;
   statusAlamatServer=alamatServer?
-   'memakai alamat server HP terakhir; mencari alamat terbaru…':
+   'alamat server HP terakhir belum terverifikasi; mencari alamat terbaru…':
    'server HP belum ditemukan; mencari lagi otomatis…';
+  segarkanTeksAlamatMasuk();
   return alamatServer;}}
+function segarkanTeksAlamatMasuk(){
+ const el=document.getElementById('masuk-alamat-server');
+ if(el)el.textContent='Server HP: '+statusAlamatServer+
+  (alamatServer?' ('+alamatServer+')':'')+
+  '. Tidak perlu mengisi alamat apa pun.';}
 function pastikanAlamatServer(){
  if(!janjiAlamatServer)
   janjiAlamatServer=temukanAlamatServerOtomatis()
@@ -1337,10 +1372,32 @@ function urlApi(jalur){
   alamatServer+jalur:jalur;}
 const fetchAsli=window.fetch.bind(window);
 window.fetch=async function(jalur,opsi){
- if(diGitHubPages()&&String(jalur).startsWith('/api/')&&!alamatManual)
+ const jalurStr=String(jalur);
+ if(diGitHubPages()&&jalurStr.startsWith('/api/')&&!alamatManual)
   await pastikanAlamatServer();
  const o=Object.assign({credentials:'include'},opsi||{});
- return fetchAsli(urlApi(jalur),o);};
+ try{
+  return await fetchAsli(urlApi(jalur),o);
+ }catch(e){
+  // Alamat tunnel bisa berganti di antara server.json dibaca dan
+  // permintaan dikirim. Cari alamat terbaru, lalu ulangi sekali
+  // untuk GET dan masuk/daftar; POST lain tidak diulang membabi
+  // buta supaya tidak dobel.
+  const metode=String(o.method||'GET').toUpperCase();
+  const bolehUlang=metode==='GET'||metode==='HEAD'||
+   jalurStr==='/api/masuk'||jalurStr==='/api/daftar';
+  if(!diGitHubPages()||alamatManual||!jalurStr.startsWith('/api/')||
+     !bolehUlang)throw e;
+  const sebelum=alamatServer;
+  alamatServerSehat=false;
+  await pastikanAlamatServer();
+  if(alamatServer&&alamatServer!==sebelum)
+   return fetchAsli(urlApi(jalur),o);
+  // Alamat sama tapi tunnel lambat/tercekik: satu ulangan sesudah
+  // jeda singkat untuk masuk/GET, bukan kegagalan langsung.
+  await new Promise(r=>setTimeout(r,3000));
+  return fetchAsli(urlApi(jalur),o);
+ }};
 const EventSourceAsli=window.EventSource;
 window.EventSource=function(jalur,opsi){
  return new EventSourceAsli(urlApi(jalur),
@@ -1348,6 +1405,8 @@ window.EventSource=function(jalur,opsi){
 if(diGitHubPages()){
  pastikanAlamatServer();
  setInterval(async()=>{
+  if(alamatServerSehat&&!document.getElementById('masuk-halaman'))
+   return;
   const sebelum=alamatServer;
   await pastikanAlamatServer();
   if(!alamatManual&&alamatServer&&alamatServer!==sebelum&&
@@ -1358,7 +1417,7 @@ if(diGitHubPages()){
    if(typeof muatKatalog==='function')muatKatalog();
    if(typeof muatHargaPublik==='function')muatHargaPublik();
    if(typeof muatRiwayat==='function')muatRiwayat();}
- },60000);}
+ },20000);}
 const KODE={XAUUSD:'Emas vs Dolar AS',XAGUSD:'Perak vs Dolar AS',BTCUSD:'Bitcoin vs Dolar AS',
 ETHUSD:'Ethereum vs Dolar AS',SOLUSD:'Solana vs Dolar AS',XRPUSD:'XRP vs Dolar AS',
 USTEC:'Indeks Nasdaq 100',US500:'Indeks S&P 500',US30:'Indeks Dow Jones',
@@ -11536,8 +11595,9 @@ function tampilMasukHalaman(pesan){
   '; kunci Exness tersimpan terenkripsi di server HP, bukan di '+
   'GitHub.</p>'+
   (diGitHubPages()?
-   '<p class="sub">Server HP ditemukan otomatis; tidak perlu '+
-   'mengisi alamat apa pun.</p>':'')+
+   '<p class="sub" id="masuk-alamat-server">Server HP: '+
+   escHtml(statusAlamatServer)+
+   '. Tidak perlu mengisi alamat apa pun.</p>':'')+
   '<input id="masuk-nama" placeholder="Nama pengguna" '+
   'autocomplete="username" style="width:100%;padding:12px;'+
   'margin:6px 0;background:#131722;color:#d1d4dc;border:1px solid '+
@@ -11571,8 +11631,14 @@ async function kirimMasukHalaman(jenis){
   document.getElementById('masuk-halaman').hidden=true;
   muatSayaAwal(0);muatKatalog();muatHargaPublik();muatRiwayat();
  }catch(e){
-  pesan.textContent='Server HP tidak terjangkau atau masuk gagal: '+
-   e.message+'. Server HP dicari lagi otomatis, lalu coba lagi.';}}
+  const jaringan=/fetch|network|load failed|abort/i.test(e.message||'');
+  pesan.textContent=jaringan?
+   'Server HP belum terjangkau (alamat tunnel mungkin baru '+
+   'berganti atau sedang lambat). Alamat terbaru dicari otomatis; '+
+   'tunggu beberapa detik lalu tekan Masuk lagi — tidak perlu '+
+   'mengisi alamat apa pun.':
+   'Masuk gagal: '+e.message;
+  if(diGitHubPages()&&!alamatManual)pastikanAlamatServer();}}
 async function muatSayaAwal(percobaan){
  try{
   const r=await fetch('/api/saya');
