@@ -1392,6 +1392,22 @@ function simpanAlamatServer(nilai,manual){
   jadwalSimpanServer('alamat-server',alamatServer);
  return alamatServer;}
 let janjiAlamatServer=null,alamatServerSehat=false;
+// Seam Corvus: tunnel berganti di tengah sesi membuat POST
+// /api/data-pengguna gagal jaringan ke alamat lama; tanpa tanda
+// ini alamat tetap dianggap sehat, interval penemuan melewati
+// pemeriksaan, dan coba ulang antrean simpan kembali ke alamat
+// lama. Kegagalan jaringan/502-tunnel pada /api/* menandai alamat
+// tidak sehat dan memicu penemuan alamat latar; POST tidak
+// diulang di pembungkus fetch (antrean simpan yang mencoba lagi
+// terjadwal ke alamat baru, toast sesudah konfirmasi server).
+let alamatGagalJaringan=false;
+function tandaiAlamatTidakSehat(){
+ if(!diGitHubPages()||alamatManual)return;
+ alamatServerSehat=false;alamatGagalJaringan=true;
+ statusAlamatServer='alamat server HP gagal dijangkau; '+
+  'mencari alamat terbaru…';
+ segarkanTeksAlamatMasuk();
+ pastikanAlamatServer();}
 async function probeAlamatServer(alamat){
  if(!alamat)return false;
  const kontrol=('AbortController' in window)?new AbortController():null;
@@ -1422,6 +1438,7 @@ async function temukanAlamatServerOtomatis(){
   segarkanTeksAlamatMasuk();
   alamatServerSehat=await probeAlamatServer(sah);
   if(alamatServerSehat){
+   alamatGagalJaringan=false;
    statusAlamatServer='terhubung otomatis ke server HP (terverifikasi)';
    if(!alamatManual&&alamatServer!==sah)simpanAlamatServer(sah,false);
   }else{
@@ -1466,21 +1483,43 @@ window.fetch=async function(jalur,opsi){
  if(diGitHubPages()&&jalurStr.startsWith('/api/')&&!alamatManual&&
     !alamatServer)
   await pastikanAlamatServer();
+ else if(diGitHubPages()&&jalurStr.startsWith('/api/')&&
+    !alamatManual&&alamatGagalJaringan&&janjiAlamatServer)
+  // Penemuan alamat latar sedang berjalan sesudah kegagalan:
+  // tunggu berbatas supaya permintaan ini langsung ke alamat
+  // baru, bukan gagal lagi ke alamat lama. Ini bukan pengulangan
+  // POST; permintaan belum dikirim sama sekali.
+  await Promise.race([janjiAlamatServer,
+   new Promise(r=>setTimeout(r,8000))]);
  const o=Object.assign({credentials:'include'},opsi||{});
  try{
-  return await fetchAsli(urlApi(jalur),o);
+  const r=await fetchAsli(urlApi(jalur),o);
+  // Tunnel mati sering menjawab 502/503/504 non-JSON, bukan gagal
+  // jaringan. API produk selalu JSON, jadi 502 non-JSON = alamat
+  // basi: tandai tidak sehat + penemuan latar, jawaban diteruskan
+  // apa adanya dan POST tidak diulang di sini.
+  if(diGitHubPages()&&jalurStr.startsWith('/api/')&&
+     [502,503,504].includes(r.status)&&
+     !String(r.headers.get('content-type')||'')
+      .includes('application/json'))
+   tandaiAlamatTidakSehat();
+  return r;
  }catch(e){
   // Alamat tunnel bisa berganti di antara server.json dibaca dan
-  // permintaan dikirim. Cari alamat terbaru, lalu ulangi sekali
-  // untuk GET dan masuk/daftar; POST lain tidak diulang membabi
-  // buta supaya tidak dobel.
+  // permintaan dikirim, atau di tengah sesi. Tandai alamat tidak
+  // sehat dan picu penemuan alamat latar untuk SEMUA metode,
+  // termasuk POST /api/data-pengguna; ulangi sekali hanya untuk
+  // GET dan masuk/daftar, POST lain tidak diulang membabi buta
+  // supaya tidak dobel (antrean simpan mencoba lagi terjadwal
+  // ke alamat baru sesudah penemuan).
   const metode=String(o.method||'GET').toUpperCase();
   const bolehUlang=metode==='GET'||metode==='HEAD'||
    jalurStr==='/api/masuk'||jalurStr==='/api/daftar';
+  if(diGitHubPages()&&jalurStr.startsWith('/api/'))
+   tandaiAlamatTidakSehat();
   if(!diGitHubPages()||alamatManual||!jalurStr.startsWith('/api/')||
      !bolehUlang)throw e;
   const sebelum=alamatServer;
-  alamatServerSehat=false;
   await pastikanAlamatServer();
   if(alamatServer&&alamatServer!==sebelum)
    return fetchAsli(urlApi(jalur),o);
@@ -4491,10 +4530,18 @@ async function tungguSimpanServer(batasMs){
   if(!Object.keys(antreSimpanServer).length)return true;
   if(timerSimpanUlang){
    // Gagal terakhir: satu coba ulang segera dalam batas Keluar,
-   // bukan menunggu jadwal 8 detik, lalu menyerah jujur.
+   // bukan menunggu jadwal 8 detik, lalu menyerah jujur. Bila
+   // alamat ditandai tidak sehat (tunnel berganti), tunggu
+   // penemuan alamat latar dalam sisa batas supaya coba ulang
+   // ke alamat baru, bukan alamat lama.
    if(sudahCobaUlang)return false;
    sudahCobaUlang=true;clearTimeout(timerSimpanUlang);
-   timerSimpanUlang=null;}
+   timerSimpanUlang=null;
+   if(typeof alamatGagalJaringan!=='undefined'&&
+      alamatGagalJaringan&&typeof pastikanAlamatServer==='function')
+    await Promise.race([pastikanAlamatServer(),
+     new Promise(r=>setTimeout(r,
+      Math.max(0,batasMs-(Date.now()-mulai))))]);}
   kirimSimpanServer();
   if(!janjiSimpanBerjalan)return !Object.keys(antreSimpanServer).length;
  }
@@ -4538,9 +4585,20 @@ async function kirimSimpanServerDalam(){
     antreSimpanServer[k]=data[k];
     versiAntreJenis[k]=versiKirim[k];}});
   statusSimpan('· tersimpan lokal, server gagal ('+
-   String(e.message||e)+') — dicoba lagi otomatis');
+   String(e.message||e)+') — '+
+   ((typeof alamatGagalJaringan!=='undefined'&&alamatGagalJaringan)?
+    'alamat server dicari ulang, dicoba lagi ke alamat baru otomatis':
+    'dicoba lagi otomatis'));
   clearTimeout(timerSimpanUlang);
-  timerSimpanUlang=setTimeout(()=>{timerSimpanUlang=null;
+  timerSimpanUlang=setTimeout(async()=>{timerSimpanUlang=null;
+   if(!sinkronSiap||!Object.keys(antreSimpanServer).length)return;
+   // Coba ulang terjadwal ke alamat BARU: bila kegagalan tadi
+   // menandai alamat tidak sehat, tunggu penemuan alamat latar
+   // selesai dulu (berbatas) supaya tidak kembali ke alamat lama.
+   if(typeof alamatGagalJaringan!=='undefined'&&
+      alamatGagalJaringan&&typeof pastikanAlamatServer==='function')
+    await Promise.race([pastikanAlamatServer(),
+     new Promise(r=>setTimeout(r,10000))]);
    if(sinkronSiap&&Object.keys(antreSimpanServer).length)
     kirimSimpanServer();},8000);
  }finally{
