@@ -239,7 +239,8 @@ def main():
               kode == 200 and "<canvas" in isi)
         catat("login dulu: gerbang Masuk statis sebelum aplikasi, "
               "aplikasi tersembunyi sebelum sesi terkonfirmasi",
-              '<body class="belum-masuk">' in isi
+              '<body class="belum-masuk" data-tab-bawah="daftar">'
+              in isi
               and "body.belum-masuk #aplikasi{visibility:hidden}" in isi
               and isi.index('id="masuk-halaman"')
               < isi.index('id="aplikasi"')
@@ -1604,6 +1605,20 @@ def main():
                   "kartu('🗓','Kalender ekonomi','kalender')",
                   "mulaiSegarBerita(prefix,'kalender')",
                   "mulaiSegarBerita(prefix,'berita')")))
+        catat("bilah bawah chart hanya tampil di menu Chart",
+              all(x in isi_index for x in (
+                  'body:not([data-tab-bawah="chart"]) '
+                  '#bilah-bawah{display:none}',
+                  'body:not([data-tab-bawah="chart"]) #aplikasi{',
+                  'grid-template-rows:48px 1fr 56px}',
+                  'body:not([data-tab-bawah="chart"]) '
+                  '#halaman-tab{bottom:56px}',
+                  '<body class="belum-masuk" '
+                  'data-tab-bawah="daftar">',
+                  "document.body.dataset.tabBawah=tab;",
+                  "document.body.dataset.tabBawah='jelajahi';",
+                  'id="bilah-bawah"',
+                  "bukaTabBawah('chart')")))
         isi_server = (Path(__file__).parent /
                       "server-exness.py").read_text()
         catat("server berita RSS publik cache 15 detik + cek versi",
