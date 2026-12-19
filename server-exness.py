@@ -49,6 +49,7 @@ import collections
 import gzip
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import re
@@ -147,9 +148,9 @@ SESI_UMUR = 12 * 3600      # token sesi berlaku 12 jam
 SESI_IDLE = 1800           # idle maks 30 menit
 GAGAL_MAKS = 5             # gagal masuk per pasangan akun+IP
 GAGAL_JENDELA = 900        # dalam 15 menit, lalu terkunci
-NAMA_OK = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
-NOMOR_AKUN_OK = re.compile(r"^[0-9]{1,20}$")
-INSTRUMEN_OK = re.compile(r"^[A-Z0-9_]{1,20}$")
+NAMA_OK = re.compile(r"[A-Za-z0-9_.-]{3,32}")  # dipakai fullmatch
+NOMOR_AKUN_OK = re.compile(r"[0-9]{1,20}")  # dipakai fullmatch
+INSTRUMEN_OK = re.compile(r"[A-Z0-9_]{1,20}")  # dipakai fullmatch
 # 13 instrumen watchlist terpetakan ke feed Exness (Kelompok 2).
 # VIX tidak ada di katalog; AAPL/TSLA/NFLX belum ada tick/candle yang
 # terbukti di akun ini, jadi ketiganya tetap data belum tersedia.
@@ -1688,11 +1689,49 @@ class Penangan(BaseHTTPRequestHandler):
         if self.headers.get("X-Forwarded-Proto", "").lower() == "https" \
                 or asal in ASAL_DIIZINKAN \
                 or asal.startswith("https://") \
-                or host.endswith(".lhr.life"):
+                or host.endswith(".lhr.life") \
+                or host == "thethink-chart.finch-ghoul.ts.net":
             return (f"sesi={token}; Path=/; Max-Age={umur}; "
                     f"HttpOnly; SameSite=None; Secure")
         return (f"sesi={token}; Path=/; Max-Age={umur}; "
                 f"HttpOnly; SameSite=Lax")
+
+    def ip_klien(self):
+        """IP klien asli untuk rate-limit/lockout per akun+IP.
+
+        Server hanya mendengar di 127.0.0.1; yang menghubungi langsung
+        adalah proksi lokal tepercaya (Tailscale Funnel / tunnel).
+        Funnel MENGGANTI X-Forwarded-For dengan IP publik klien, tunnel
+        menambahkan IP klien di ujung daftar — jadi entri sah TERAKHIR
+        yang dipakai, bukan entri pertama yang bisa dipalsukan klien.
+        Header hanya dipercaya bila peer langsung loopback; peer lain
+        (tidak ada jalur publik langsung) memakai alamat peer apa adanya.
+        Tanpa ini semua pengguna berbagi satu ember 127.0.0.1 dan satu
+        penyerang bisa mengunci masuk semua orang."""
+        peer = self.client_address[0]
+        try:
+            if not ipaddress.ip_address(peer).is_loopback:
+                return peer
+        except ValueError:
+            return peer
+        # Hanya Funnel yang mengganti X-Forwarded-For dengan IP asli;
+        # tunnel gratis meneruskan header kiriman klien apa adanya
+        # (terbukti uji 2026-12-19: XFF palsu berganti lolos lockout),
+        # jadi XFF hanya dipercaya pada Host Funnel — alamat itu hanya
+        # bisa sampai ke sini lewat Funnel sendiri atau loopback lokal,
+        # bukan lewat tunnel yang merutekan menurut Host-nya sendiri.
+        # Jalur tunnel memakai IP peer bersama: lockout tetap per akun,
+        # rate-limit IP bersama adalah cadangan jujur jalur itu.
+        if self.headers.get("Host", "") != \
+                "thethink-chart.finch-ghoul.ts.net":
+            return peer
+        diteruskan = self.headers.get("X-Forwarded-For", "")
+        for calon in reversed([b.strip() for b in diteruskan.split(",")]):
+            try:
+                return str(ipaddress.ip_address(calon))
+            except ValueError:
+                continue
+        return peer
 
     def baca_json(self, maks=65536):
         """Badan JSON POST, atau None bila bukan JSON / terlalu besar."""
@@ -1713,7 +1752,7 @@ class Penangan(BaseHTTPRequestHandler):
             return None
 
     def do_GET(self):
-        ip = self.client_address[0]
+        ip = self.ip_klien()
         if not batas_ok(f"ip:{ip}", 300):
             self.kirim_json({"galat": "terlalu banyak permintaan",
                              "retry_after": 60}, 429)
@@ -2098,7 +2137,7 @@ class Penangan(BaseHTTPRequestHandler):
         return self.cookie_sesi(token)
 
     def do_POST(self):
-        ip = self.client_address[0]
+        ip = self.ip_klien()
         if not batas_ok(f"ip:{ip}", 300):
             self.kirim_json({"galat": "terlalu banyak permintaan",
                              "retry_after": 60}, 429)
