@@ -3676,6 +3676,15 @@ function aturIndikator(id){
       return '<label class="baris-atur">'+nama+
        ' <input type="color" value="'+v+'" onchange="ubahIndikator(\''+
        id+'\',\''+k+'\',this.value)"></label>';
+    if(k==='tfAcuan')
+      return '<label class="baris-atur">'+nama+
+       ' <select onchange="ubahIndikator(\''+id+'\',\''+k+
+       '\',parseInt(this.value,10))">'+
+       [[15,'M15'],[30,'M30'],[60,'H1'],[120,'H2'],[240,'H4'],
+        [360,'H6'],[720,'H12'],[1440,'Daily (1D)'],[10080,'Weekly (1W)']]
+       .map(o=>'<option value="'+o[0]+'"'+
+        (+v===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+
+       '</select></label>';
     if(v===0||v===1)
       return '<label class="baris-atur"><input type="checkbox" '+
        (v?'checked':'')+' onchange="ubahIndikator(\''+id+'\',\''+k+
@@ -4222,6 +4231,7 @@ function prioritasLabel(teks){
   if(teks.indexOf('MSS')===0||teks.indexOf('CHoCH')===0)return 95;
   if(teks==='Premium'||teks==='Discount'||teks==='Equilibrium')
     return 90;
+  if(teks.indexOf('CRT ')===0)return 88;
   if(teks==='POI'||teks==='AOI'||teks==='OB 50%')return 85;
   if(/Strong|Weak|Protected/.test(teks))return 80;
   if(/^Sweep/.test(teks)||teks==='QM?')return 70;
@@ -12409,6 +12419,101 @@ daftarKom('cisd-kom','CISD',
 daftarKom('poi-aoi-kom','POI / AOI',
  'Point/Area of Interest terdekat buatan sendiri.',
  (cs,s,x)=>bentukStrukturKom(cs,s,x,'poi'));
+// ---------- CRT (Candle Range Theory) ----------
+// THETHINK 2026-12-20 05:18 WIB: tambahkan indikator CRT. Rentang
+// candle acuan timeframe lebih tinggi yang sudah selesai (bawaan
+// H4, bisa dipilih M15-Weekly) digabung sendiri dari candle yang
+// tampil, diselaraskan ke batas WIB: garis CRT High/Low/50% (mid),
+// zona rentang, dan sapuan likuiditas keluar rentang yang tutup
+// kembali masuk ditandai. Mati dulu sampai ditap; pengaturan
+// timeframe acuan/jumlah rentang/label/sapuan/warna/ketebalan
+// tersimpan per pengguna lewat registri yang sama.
+function bentukCRT(cs,s,x){
+ const pilihan={15:'M15',30:'M30',60:'H1',120:'H2',240:'H4',
+  360:'H6',720:'H12',1440:'1D',10080:'1W'};
+ const menit=pilihan[+s.tfAcuan]?+s.tfAcuan:240;
+ const namaTf=pilihan[menit];
+ if(!cs.some(c=>c.t))return takTersedia('CRT '+namaTf+
+  ' belum tersedia: candle ini tidak membawa waktu, rentang '+
+  'timeframe acuan tidak bisa dibentuk.');
+ const lebar=menit*60000,geserWIB=7*3600000,perKunci={};
+ cs.forEach((c,i)=>{
+  if(!c.t)return;
+  const kunci=Math.floor((c.t+geserWIB)/lebar);
+  if(!perKunci[kunci])perKunci[kunci]={kunci:kunci,i1:i,i2:i,
+   h:c.h,l:c.l};
+  const g=perKunci[kunci];g.i2=i;
+  if(c.h>g.h)g.h=c.h;
+  if(c.l<g.l)g.l=c.l;
+ });
+ const grup=Object.values(perKunci).sort((a,b)=>a.kunci-b.kunci);
+ if(grup.length<2)return takTersedia('CRT '+namaTf+
+  ' belum terbentuk: data candle hanya mencakup '+grup.length+
+  ' rentang '+namaTf+'; perlu minimal 2 rentang (satu acuan '+
+  'selesai + rentang berjalan). Pilih timeframe acuan lebih '+
+  'kecil atau muat riwayat lebih panjang.');
+ const jumlah=Math.max(1,Math.min(6,
+  Math.round(+s.jumlahRentang)||3));
+ // Rentang terakhir masih berjalan; acuan = rentang selesai
+ // sebelumnya (klasik CRT: high/low candle HTF sebelumnya).
+ const acuan=grup.slice(0,-1).slice(-jumlah);
+ const bentuk=[];
+ for(const g of acuan){
+  const berikut=grup[grup.indexOf(g)+1];
+  const iAkhir=berikut?berikut.i2:x.akhir;
+  const mid=(g.h+g.l)/2;
+  bentuk.push({jenis:'zona',i1:g.i1,atas:g.h,i2:iAkhir,
+   bawah:g.l,warna:s.warnaNetral,teks:''});
+  bentuk.push({jenis:'garis',i1:g.i1,p1:g.h,i2:iAkhir,p2:g.h,
+   warna:s.warnaBear,
+   teks:s.tampilLabel?'CRT '+namaTf+' High':''});
+  bentuk.push({jenis:'garis',i1:g.i1,p1:mid,i2:iAkhir,p2:mid,
+   warna:s.warnaNetral,putus:true,
+   teks:s.tampilLabel?'CRT '+namaTf+' 50%':''});
+  bentuk.push({jenis:'garis',i1:g.i1,p1:g.l,i2:iAkhir,p2:g.l,
+   warna:s.warnaBull,
+   teks:s.tampilLabel?'CRT '+namaTf+' Low':''});
+  if(s.tampilSweep){
+   let sapuHigh=false,sapuLow=false;
+   for(let i=g.i2+1;i<=iAkhir&&(!sapuHigh||!sapuLow);i++){
+    const c=cs[i];if(!c)continue;
+    if(!sapuHigh&&c.h>g.h&&c.c<g.h){
+     bentuk.push({jenis:'label',i:i,p:c.h,
+      teks:'CRT Sweep High ↩',warna:s.warnaBear,atas:true});
+     sapuHigh=true;}
+    if(!sapuLow&&c.l<g.l&&c.c>g.l){
+     bentuk.push({jenis:'label',i:i,p:c.l,
+      teks:'CRT Sweep Low ↩',warna:s.warnaBull,atas:false});
+     sapuLow=true;}
+   }
+  }
+ }
+ // Jujur bila acuan tidak lebih tinggi dari timeframe chart.
+ let durasiChart=0;
+ for(let i=1;i<cs.length;i++)
+  if(cs[i].t&&cs[i-1].t&&cs[i].t>cs[i-1].t){
+   durasiChart=cs[i].t-cs[i-1].t;break;}
+ const catatan=durasiChart&&lebar<=durasiChart?
+  'CRT '+namaTf+': timeframe acuan tidak lebih tinggi dari '+
+  'timeframe chart; rentang yang digambar adalah candle acuan '+
+  'sebelumnya pada timeframe sama/lebih kecil. Pilih acuan '+
+  'lebih besar di pengaturan legenda untuk CRT timeframe '+
+  'lebih tinggi.':undefined;
+ return {bentuk:bentuk,catatan:catatan};
+}
+daftarIndBaru('crt','CRT (Candle Range Theory)','ICT',
+ 'Rentang candle acuan timeframe lebih tinggi (bawaan H4): '+
+ 'garis CRT High/Low/50%, zona rentang, dan tanda sapuan '+
+ 'likuiditas keluar rentang yang kembali masuk. Timeframe '+
+ 'acuan bisa dipilih M15 sampai Weekly di pengaturan.',
+ {tfAcuan:240,jumlahRentang:3,tampilLabel:1,tampilSweep:1,
+  transparansi:0.06,warnaBull:'#26a69a',warnaBear:'#ef5350',
+  warnaNetral:'#f7b731',tebal:1.6},
+ (cs,s,x)=>bentukCRT(cs,s,x));
+Object.assign(NAMA_PENGATURAN,{tfAcuan:'Timeframe acuan CRT',
+ jumlahRentang:'Jumlah rentang CRT',
+ tampilLabel:'Tampilkan label CRT',
+ tampilSweep:'Tandai sapuan CRT'});
 // Kategori komunitas masuk rel menu indikator.
 if(typeof KATEGORI_INDIKATOR!=='undefined'&&
    !KATEGORI_INDIKATOR.includes('Komunitas'))
