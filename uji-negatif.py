@@ -1548,6 +1548,8 @@ def main():
                   "alamat server dicari ulang, dicoba lagi ke alamat "
                   "baru otomatis",
                   "tunggu penemuan alamat latar",
+                  "simpanTungguMasuk",
+                  "antrean terkirim sesudah masuk",
                   "alamatGagalJaringan=false"))
               and isi_index.count("tandaiAlamatTidakSehat()") >= 2)
         catat("keluar mencabut sesi (saya 401, utama kembali halaman masuk)",
