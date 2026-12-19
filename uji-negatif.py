@@ -1736,7 +1736,7 @@ def main():
                   "'Setup POI '",
                   "'Setup OB'",
                   "'Setup FVG'",
-                  "'Setup Sweep'",
+                  "teks:'SWEPT'",
                   "'Setup MSS'",
                   "'Setup NETRAL'",
                   "skor '+skor+'/8'",
@@ -1755,6 +1755,30 @@ def main():
                   "diisi)'",
                   "if(teks.indexOf('Setup ')===0)return 92;",
                   "setupIndikatorBeku=null;")))
+        catat("tampilan Setup ala gambar contoh: zona hijau "
+              "entry->TP2, merah muda entry->SL, garis putus-putus "
+              "entry->target, penanda SWEPT/BROKEN, label harga "
+              "skala kanan",
+              all(x in isi_index for x in (
+                  "zona hijau besar entry->target TP2",
+                  "'Setup Target TP2 RR 1:'",
+                  "'Setup Risiko SL'",
+                  "alpha:0.20",
+                  "Garis putus-putus miring dari titik entry "
+                  "menuju target TP2",
+                  "i2:iAkhirZona,p2:tp2,warna:'#787b86',teks:'',"
+                  "putus:true",
+                  "jenis:'penanda'",
+                  "teks:'SWEPT'",
+                  "teks:'BROKEN'",
+                  "jenis:'skala',p:z.entry",
+                  "jenis:'skala',p:z.sl",
+                  "jenis:'skala',p:tp1",
+                  "jenis:'skala',p:tp2",
+                  "b.jenis==='penanda'",
+                  "b.jenis==='skala'",
+                  "b.titik?[2,4]:b.putus?[6,5]:[]",
+                  "b.alpha!==undefined?b.alpha:")))
         catat("indikator Narrative: External/Internal to "
               "External/Internal, level eksternal PDH/PDL/PWH/PWL "
               "+ internal EQH/EQL/FVG/OB, sweep + target narasi",
