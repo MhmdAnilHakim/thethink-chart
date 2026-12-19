@@ -317,6 +317,18 @@ def main():
               and "addEventListener('dblclick'" in isi
               and "resetSkalaHarga()" in isi
               and "resetTampilan()" in isi)
+        # Keluhan THETHINK 2026-12-20: chart hanya bisa kiri-kanan.
+        # Skala manual harus berlaku semua mode + sel kisi dua arah.
+        catat("Chart geser dua arah semua mode skala + sel kisi "
+              "atas-bawah + skala kanan zoom vertikal",
+              "skalaManual&&isFinite(skalaManual.tengah)" in isi
+              and "skalaManual&&skalaModeChart==='harga'" not in isi
+              and "dy/g.plotH*seret.rentang" in isi
+              and "dy/seret.plotH*seret.rentang" in isi
+              and "s.skalaManual={tengah:seret.tengah+" in isi
+              and "cv._geometriSel=" in isi
+              and "e.key==='ArrowUp'" in isi
+              and "modeBaru!==skalaModeChart)skalaManual=null" in isi)
         catat("Kelompok 1 watchlist harga lengkap Last/Chg/Chg% + "
               "bid/ask + publik cadangan, perbarui di tempat",
               all(x in isi for x in (
