@@ -897,6 +897,65 @@ function kirimMasukHalaman(){var e=document.getElementById('masuk-pesan');
  if(e)e.textContent='Memuat halaman… tunggu sebentar lalu tekan lagi.';}
 </script>
 <div id="toast-status" hidden role="status"></div>
+<div id="dialog-umum" hidden role="dialog" aria-modal="true"
+ style="position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.55);
+ display:flex;align-items:center;justify-content:center;padding:16px">
+ <div style="background:#1e222d;border:1px solid #363c4e;border-radius:10px;
+  padding:18px;width:100%;max-width:380px;color:#d1d4dc">
+  <div id="dialog-umum-judul" style="font-weight:700;color:#fff;
+   margin-bottom:10px"></div>
+  <input id="dialog-umum-isian" style="width:100%;padding:12px;
+   background:#131722;color:#d1d4dc;border:1px solid #363c4e;
+   border-radius:6px;box-sizing:border-box">
+  <div style="display:flex;gap:8px;margin-top:14px">
+   <button id="dialog-umum-batal" style="flex:1;padding:12px;
+    background:transparent;color:#d1d4dc;border:1px solid #363c4e;
+    border-radius:6px">Batal</button>
+   <button id="dialog-umum-ok" style="flex:1;padding:12px;
+    background:#2962ff;color:#fff;border:0;border-radius:6px">OK</button>
+  </div>
+ </div>
+</div>
+<script>
+// Dialog teks/konfirmasi dalam halaman: prompt()/confirm() bawaan
+// tidak muncul di WebView APK dan bisa ditahan browser, sehingga
+// tambah daftar, editor Teks, dan hapus semua objek tampak mati.
+let dialogUmumSelesai=null;
+function tutupDialogUmum(nilai){
+ const d=document.getElementById('dialog-umum');
+ if(d)d.hidden=true;
+ const f=dialogUmumSelesai;dialogUmumSelesai=null;
+ if(f)f(nilai);}
+function dialogTeks(judul,awal){
+ return new Promise(selesai=>{
+  const d=document.getElementById('dialog-umum');
+  const inp=document.getElementById('dialog-umum-isian');
+  document.getElementById('dialog-umum-judul').textContent=judul;
+  inp.hidden=false;inp.value=awal||'';
+  dialogUmumSelesai=selesai;d.hidden=false;
+  setTimeout(()=>{inp.focus();inp.select();},60);});}
+function dialogKonfirmasi(judul){
+ return new Promise(selesai=>{
+  const d=document.getElementById('dialog-umum');
+  document.getElementById('dialog-umum-judul').textContent=judul;
+  document.getElementById('dialog-umum-isian').hidden=true;
+  dialogUmumSelesai=v=>selesai(v!==null);
+  d.hidden=false;
+  setTimeout(()=>document.getElementById('dialog-umum-ok').focus(),60);});}
+document.addEventListener('DOMContentLoaded',()=>{
+ const ok=document.getElementById('dialog-umum-ok');
+ const batal=document.getElementById('dialog-umum-batal');
+ const inp=document.getElementById('dialog-umum-isian');
+ if(ok)ok.onclick=()=>tutupDialogUmum(inp.hidden?'ok':inp.value);
+ if(batal)batal.onclick=()=>tutupDialogUmum(null);
+ if(inp)inp.addEventListener('keydown',e=>{
+  if(e.key==='Enter')tutupDialogUmum(inp.value);
+  if(e.key==='Escape')tutupDialogUmum(null);});
+ const d=document.getElementById('dialog-umum');
+ if(d)d.addEventListener('click',e=>{
+  if(e.target===d)tutupDialogUmum(null);});
+});
+</script>
 <div id="aplikasi">
   <!-- Zona 1 bilah atas: urutan menu TradingView THETHINK -->
   <div id="bilah-atas">
@@ -1449,7 +1508,7 @@ function namaKode(k){return KODE[k]||k;}
 const WATCHLIST=[
  ['INDICES',[['SPX','US500','S&P 500 Index'],['NDQ','USTEC','Nasdaq 100 Index'],
    ['DJI','US30','Dow Jones Industrial Average Index'],
-   ['VIX',null,'Volatility S&P 500 Index'],
+   ['VIX','VIX','Volatility S&P 500 Index'],
    ['DXY','DXY','US Dollar Currency Index']]],
  ['STOCKS',[['AAPL','AAPL','Apple Inc.'],['TSLA','TSLA','Tesla, Inc.'],
    ['NFLX','NFLX','Netflix, Inc.']]],
@@ -1462,7 +1521,9 @@ const WATCHLIST=[
    ['BTCUSDT','BTCUSDT','Bitcoin / TetherUS'],
    ['ETHUSD','ETHUSD','Ethereum / U.S. Dollar']]]];
 // Tanpa tick di feed Exness saat ini: ditandai apa adanya, tanpa proksi.
-const DATA_BELUM_TERSEDIA=['VIX','AAPL','TSLA','NFLX'];
+// VIX/AAPL/TSLA/NFLX: candle Exness belum terbukti di akun ini,
+// harga publik Yahoo Finance berlabel sumber dipakai apa adanya.
+const DATA_BELUM_TERSEDIA=[];
 // Daftar Pantau utama bisa ditambah/dikurang/diurutkan pengguna dan
 // tersimpan per pengguna di server (jenis daftar-pantau-utama).
 // Bawaan tetap 17 instrumen acuan THETHINK, 5 bagian, Red list kosong.
@@ -1479,6 +1540,22 @@ function muatDaftarPantauUtama(){
   bacaSimpan('daftar-pantau-utama',null):null;
  daftarPantauUtama=sahDaftarPantau(d)?d:salinWatchlistBawaan();
  if(!Array.isArray(daftarPantauUtama.red))daftarPantauUtama.red=[];
+ // VIX sempat terhapus saat uji; kembalikan sekali ke INDICES.
+ // Bendera membuat penghapusan berikutnya oleh pengguna dihormati.
+ if(!daftarPantauUtama.vixDipulihkan){
+  daftarPantauUtama.vixDipulihkan=1;
+  const adaVix=daftarPantauUtama.bagian.some(([,items])=>
+   items.some(x=>x[0]==='VIX'))||
+   daftarPantauUtama.red.some(x=>x[0]==='VIX');
+  if(!adaVix){
+   let grup=daftarPantauUtama.bagian.find(b=>b[0]==='INDICES');
+   if(!grup){grup=['INDICES',[]];
+    daftarPantauUtama.bagian.unshift(grup);}
+   grup[1].splice(Math.min(3,grup[1].length),0,
+    ['VIX','VIX','Volatility S&P 500 Index']);
+  }
+  try{tulisSimpan('daftar-pantau-utama',daftarPantauUtama);}catch(e){}
+ }
  return daftarPantauUtama;}
 function watchlistKini(){
  return (daftarPantauUtama||muatDaftarPantauUtama()).bagian;}
@@ -1582,8 +1659,13 @@ try{const f=JSON.parse(localStorage.getItem('favorit-instrumen')||'null');
 
 async function keluar(){
   if(sumberTick){sumberTick.close();sumberTick=null;}
-  await fetch('/api/keluar',{method:'POST',
-    headers:{'Content-Type':'application/json'},body:'{}'});
+  terhubungExness=false;
+  try{
+    await fetch('/api/keluar',{method:'POST',
+      headers:{'Content-Type':'application/json'},body:'{}'});
+  }catch(e){/* jaringan gagal: tetap keluar di halaman ini */}
+  // Muat ulang selalu: gerbang masuk tampil lagi. Tanpa ini tombol
+  // Keluar tampak mati bila POST gagal (tunnel lambat/putus).
   location.reload();
 }
 let menuBaruDibuka=0;
@@ -1673,14 +1755,14 @@ function gambarToolbar(){
       (a[0]==='👁'&&objekSembunyi)?'aktif':'')+
       '" onclick="pilihAlat(\''+a[0]+'\')">'+a[0]+'</button>').join('');
 }
-function pilihAlat(a){
+async function pilihAlat(a){
  if(a==='🧲'){magnetAktif=!magnetAktif;if(!magnetAktif)magnetKuat=false;}
  else if(a==='🔒'){objekKunci=!objekKunci;}
  else if(a==='👁'){objekSembunyi=!objekSembunyi;gambar();}
  else if(a==='🗑'){
   if(!objekGambar.length)
    tampilStatus('Belum ada objek gambar untuk dihapus.');
-  else if(confirm('Hapus semua objek gambar simbol ini?')){
+  else if(await dialogKonfirmasi('Hapus semua objek gambar simbol ini?')){
    objekGambar=[];simpanObjek();gambar();
    tampilStatus('Semua objek gambar simbol ini dihapus.');}
  }else{alatAktif=ALAT_CEPAT[a]||'kursor';
@@ -1914,6 +1996,22 @@ function dengarTick(){
         jadwalGambar();}}
   };
 }
+let timerDetik=null;
+function mulaiCandleDetik(){
+ // Riwayat detik tidak ada di Exness; candle detik dibangun dari
+ // harga terakhir yang diketahui (tick Exness, atau harga publik
+ // berlabel) dan diperbarui tiap detik supaya chart tidak kosong
+ // saat pasar sepi/akhir pekan/belum sambung kunci.
+ if(timerDetik)clearInterval(timerDetik);
+ const catat=()=>{
+  if(!tfLabel.startsWith('S')||sumberCandle!=='tick'){
+   clearInterval(timerDetik);timerDetik=null;return;}
+  const h=hargaTerakhir(pairAktif);
+  if(h&&isFinite(h.harga))catatTickDetik(h.harga);
+ };
+ catat();
+ timerDetik=setInterval(catat,1000);
+}
 function catatTickDetik(harga){
   // Candle detik dibangun jujur dari tick sejak halaman dibuka;
   // tidak ada riwayat detik dari Exness, jadi awalnya kosong.
@@ -2040,7 +2138,7 @@ async function periksaStatusKunci(){
   }catch(e){}
 }
 async function putuskanKunci(){
-  if(!confirm('Putuskan sambungan dan hapus kunci dari server? '+
+  if(!await dialogKonfirmasi('Putuskan sambungan dan hapus kunci dari server? '+
     'Sesudah itu kamu bisa memasukkan kunci baru.'))return;
   const r=await fetch('/api/putuskan-koneksi',{method:'POST',
     headers:{'Content-Type':'application/json'},body:'{}'});
@@ -2533,25 +2631,33 @@ async function muatRiwayat(percobaan){
     pakaiCacheCandleHalaman('menyegarkan candle…');
     memuatCandle=false;galatCandle='';
   }
-  if(DATA_BELUM_TERSEDIA.includes(labelAktif)){
-    // VIX/AAPL/TSLA/NFLX: data belum tersedia, tanpa proksi.
-    const t=tickExness[pairAktif];
+  if(['VIX','AAPL','TSLA','NFLX'].includes(labelAktif)&&
+     !tickExness[pairAktif]){
+    // Candle Exness belum terbukti untuk simbol ini; harga publik
+    // Yahoo Finance tampil berlabel, candle tidak dipalsukan.
+    const h=hargaTerakhir(pairAktif);
     document.getElementById('harga').textContent=
-      t?Number(t.bid).toLocaleString('en-US'):'-';
-    document.getElementById('bidask').textContent=
-      t?('BID '+t.bid+' · ASK '+t.ask):'';
+      h?Number(h.harga).toLocaleString('en-US'):'-';
+    document.getElementById('bidask').textContent='';
     document.getElementById('sumber').textContent=
-      labelAktif+': data belum tersedia di feed Exness';
+      labelAktif+': harga publik Yahoo Finance (tertunda), candle '+
+      'Exness belum tersedia di akun Anda';
     memuatCandle=false;
-    tampilGalatCandle('data belum tersedia di feed Exness akun Anda.');
+    tampilGalatCandle('candle Exness belum tersedia untuk '+
+      labelAktif+'; harga publik Yahoo Finance tampil di Daftar '+
+      'Pantau dan bilah atas, berlabel sumber.');
+    if(typeof renderAnalisis==='function')renderAnalisis();
     return;
   }
   if(tfLabel.startsWith('S')){
     // Detik: tanpa riwayat, dibangun dari tick mulai sekarang.
     candles=[];sumberCandle='tick';galatCandle='';memuatCandle=false;
     document.getElementById('sumber').textContent=
-      'Candle '+tfNama(tfLabel)+' dibangun dari tick Exness akun '+
-      'Anda sejak halaman dibuka — riwayat detik belum tersedia';
+      'Candle '+tfNama(tfLabel)+' dibangun dari harga terakhir '+
+      '(tick Exness akun Anda, atau harga publik berlabel bila '+
+      'belum tersambung) sejak timeframe dipilih — riwayat detik '+
+      'belum tersedia, pasar sepi tampak datar apa adanya';
+    mulaiCandleDetik();
     gambar();gambarLegenda();
     const wadahDetik=document.getElementById('setup');
     if(wadahDetik)wadahDetik.textContent=
@@ -4350,10 +4456,51 @@ async function muatProfilTick(j){
    'Footprint/TPO gagal dimuat dari server — chart tidak diubah.';
   return false;}
 }
+function profilDariCandle(){
+ // Cadangan jujur bila tick terkumpul <30: profil tingkat harga dari
+ // candle yang tampil (volume candle bila ada, selain itu hitungan
+ // candle), dilabeli bukan tick dan bukan volume kontrak.
+ if(candles.length<10)return null;
+ const hi=Math.max(...candles.map(c=>c.h));
+ const lo=Math.min(...candles.map(c=>c.l));
+ const bin=24,langkah=Math.max((hi-lo)/bin,1e-9);
+ const tingkat=[];
+ for(let i=bin-1;i>=0;i--)
+  tingkat.push({harga:lo+(i+0.5)*langkah,tick:0,tick_naik:0,
+   tick_turun:0,periode_tpo:0});
+ const periode=new Set();
+ for(const c of candles){
+  const tengah=(c.h+c.l)/2;
+  const i=Math.max(0,Math.min(bin-1,Math.floor((tengah-lo)/langkah)));
+  const bobot=c.v>0?c.v:1;
+  const b=tingkat[bin-1-i];
+  b.tick+=bobot;
+  if(c.c>=c.o)b.tick_naik+=bobot;else b.tick_turun+=bobot;
+  periode.add(Math.floor(c.t/1800000));
+ }
+ tingkat.forEach(b=>{b.periode_tpo=periode.size;});
+ const poc=tingkat.reduce((a,b)=>b.tick>a.tick?b:a,tingkat[0]);
+ return {tersedia:true,instrumen:pairAktif,
+  jumlah_tick:candles.length,minimal_tick:30,poc:poc.harga,
+  tingkat:tingkat,seri_delta:[],
+  sumber:'profil dari '+candles.length+' candle yang tampil '+
+   '(tick terkumpul belum cukup) — bukan tick, bukan volume kontrak'};
+}
 async function setJenis(j){
  if(j==='footprint'||j==='tpo'){
   document.querySelectorAll('.menu-melayang').forEach(m=>m.hidden=true);
-  if(!(await muatProfilTick(j)))return;
+  if(!(await muatProfilTick(j))){
+   const cadangan=profilDariCandle();
+   if(!cadangan){
+    tampilStatus('Footprint/TPO belum tersedia: tick terkumpul '+
+     'belum cukup dan candle tampil kurang dari 10. Sambungkan '+
+     'kunci Exness dan tunggu tick terkumpul, atau muat candle dulu.');
+    return;
+   }
+   profilTickCache=cadangan;
+   tampilStatus('Footprint/TPO dari profil candle (tick terkumpul '+
+    'belum cukup) — berlabel, bukan volume kontrak.');
+  }
  }
  jenisChart=j;
  const nama=(JENIS_CHART.find(x=>x[0]===j)||[])[2]||j;
@@ -4395,18 +4542,52 @@ function resetAturChart(){
  terapkanTema();tulisSimpan('atur-chart',aturChart);
  gambar();gambarLegenda();gambarMenuAturChart();
 }
-function layarPenuh(){
+async function layarPenuh(){
  const el=document.getElementById('bungkus-chart');
- if(document.fullscreenElement)document.exitFullscreen();
- else if(el.requestFullscreen)el.requestFullscreen();
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen();
+  else if(el.requestFullscreen)await el.requestFullscreen();
+  else throw new Error('tidak didukung');
+  tampilStatus(document.fullscreenElement?
+   'Layar penuh chart aktif. Ketuk lagi untuk keluar.':
+   'Keluar dari layar penuh.');
+ }catch(e){
+  tampilStatus('Layar penuh tidak bisa dibuka di browser/app ini '+
+   '('+String(e.message||e)+'). Chart tetap tampil penuh di tab '+
+   'Chart; putar HP mendatar untuk tampilan lebih lebar.');
+ }
  setTimeout(gambar,300);
 }
-function tangkapChart(){
+async function tangkapChart(){
  gambar();
- const a=document.createElement('a');
- a.download=labelAktif+'-'+tfNama(tfLabel)+'-chart.png';
- a.href=document.getElementById('chart').toDataURL('image/png');
- a.click();
+ const kanvasEl=document.getElementById('chart');
+ const namaBerkas=labelAktif+'-'+tfNama(tfLabel)+'-chart.png';
+ try{
+  const blob=await new Promise(selesai=>
+   kanvasEl.toBlob(selesai,'image/png'));
+  if(!blob)throw new Error('gambar kosong');
+  const berkas=new File([blob],namaBerkas,{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[berkas]})){
+   await navigator.share({files:[berkas],
+    title:'THETHINK CHART '+labelAktif});
+   tampilStatus('Gambar chart dibagikan: '+namaBerkas);
+   return;
+  }
+  const a=document.createElement('a');
+  a.download=namaBerkas;
+  a.href=URL.createObjectURL(blob);
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  tampilStatus('Gambar chart disimpan: '+namaBerkas+
+   ' (folder unduhan).');
+ }catch(e){
+  if(e&&e.name==='AbortError')return;
+  // WebView tanpa unduhan: tampilkan gambar di dialog supaya bisa
+  // ditekan lama / disimpan sendiri, bukan diam tanpa hasil.
+  await dialogTeks('Kamera: unduhan otomatis tidak jalan di app '+
+   'ini. Salin alamat gambar berikut, atau buka halaman di Chrome '+
+   'lalu tekan Kamera lagi:',kanvasEl.toDataURL('image/png'));
+ }
 }
 function skalaMode(mode){
  skalaModeChart=(skalaModeChart===mode)?'harga':mode;
@@ -4659,8 +4840,8 @@ function simpanLayoutCepat(){
  document.getElementById('sumber').textContent=
   'Tata letak '+layoutAktif+' tersimpan.';
 }
-function simpanLayout(){
- const nama=prompt('Nama tata letak:',layoutAktif==='Tanpa Nama'?
+async function simpanLayout(){
+ const nama=await dialogTeks('Nama tata letak:',layoutAktif==='Tanpa Nama'?
   labelAktif+' '+tfNama(tfLabel):layoutAktif);
  if(!nama)return;
  const daftar=daftarLayout().filter(l=>l.nama!==nama.trim());
@@ -4703,9 +4884,9 @@ function bukaLayoutAwal(){
  pilihInstrumen('XAUUSD','GOLD','Gold / U.S. Dollar');
  gambarMenuLayout();
 }
-function gantiNamaLayout(i){
+async function gantiNamaLayout(i){
  const daftar=daftarLayout();if(!daftar[i])return;
- const nama=prompt('Nama baru:',daftar[i].nama);if(!nama)return;
+ const nama=await dialogTeks('Nama baru:',daftar[i].nama);if(!nama)return;
  if(layoutAktif===daftar[i].nama){
   layoutAktif=nama.trim();
   document.getElementById('nama-layout').textContent=layoutAktif;
@@ -5003,13 +5184,20 @@ function hitungSetup(cs,arah){
   aoiBawah:poi-atr,aoiAtas:poi+atr,sl:sl,tp1:tp1,tp2:tp2,rr:1.5,
   diAoi:harga>=poi-atr&&harga<=poi+atr};
 }
+let isianSetup={equity:'',risiko:'0.5',kurs:''};
+function simpanIsianSetup(){
+ const e=document.getElementById('equity-setup');
+ const r=document.getElementById('risiko-setup');
+ const k=document.getElementById('kurs-setup');
+ if(e)isianSetup.equity=e.value;
+ if(r)isianSetup.risiko=r.value;
+ if(k)isianSetup.kurs=k.value;
+}
 function lotSetup(setup){
- const equity=parseFloat((document.getElementById('equity-setup')||{})
-  .value||'0');
- const risikoPersen=parseFloat((document.getElementById('risiko-setup')
-  ||{}).value||'0.5');
- const kurs=parseFloat((document.getElementById('kurs-setup')||{})
-  .value||'0')||kursUsdIdr;
+ simpanIsianSetup();
+ const equity=parseFloat(isianSetup.equity||'0');
+ const risikoPersen=parseFloat(isianSetup.risiko||'0.5');
+ const kurs=parseFloat(isianSetup.kurs||'0')||kursUsdIdr;
  if(!setup||!equity||!kurs)return null;
  const kontrak={XAUUSD:100,XAGUSD:5000,BTCUSD:1,BTCUSDT:1,ETHUSD:10,
   EURUSD:100000,GBPUSD:100000,USDJPY:100000,US500:50,USTEC:20,
@@ -5021,13 +5209,29 @@ function lotSetup(setup){
  return {lot:lot,risikoIdr:risikoIdr,kurs:kurs,kontrak:kontrak};
 }
 async function muatKurs(){
- try{
-  const r=await fetch('https://open.er-api.com/v6/latest/USD');
-  const d=await r.json();
-  if(d&&d.rates&&d.rates.IDR)kursUsdIdr=+d.rates.IDR;
- }catch(e){}
+ // Kurs USDIDR lewat server dulu (harga publik Yahoo), cadangan
+ // open.er-api; browser pengguna bisa gagal menembak langsung.
+ if(hargaPublik.USDIDR&&hargaPublik.USDIDR.harga)
+  kursUsdIdr=+hargaPublik.USDIDR.harga;
+ if(!kursUsdIdr){
+  try{
+   const rs=await fetch('/api/harga-publik');
+   const ds=await rs.json().catch(()=>({}));
+   if(ds.harga&&ds.harga.USDIDR)kursUsdIdr=+ds.harga.USDIDR.harga;
+  }catch(e){}
+ }
+ if(!kursUsdIdr){
+  try{
+   const r=await fetch('https://open.er-api.com/v6/latest/USD');
+   const d=await r.json();
+   if(d&&d.rates&&d.rates.IDR)kursUsdIdr=+d.rates.IDR;
+  }catch(e){}
+ }
  const inp=document.getElementById('kurs-setup');
- if(inp&&kursUsdIdr&&!inp.value)inp.value=Math.round(kursUsdIdr);
+ if(inp&&kursUsdIdr&&!inp.value){
+  inp.value=Math.round(kursUsdIdr);simpanIsianSetup();
+  if(isianSetup.equity)renderSetup();
+ }
 }
 // ---------- panel analisis bawah ----------
 function bukaTabAnalisis(tab){
@@ -5200,11 +5404,17 @@ function renderSetup(){
    'equity rupiah dibagi kurs USDIDR')+'</span></div></div>'+
   '<div class="baris-form-setup"><label>Equity (Rp)<input id='+
   '"equity-setup" type="number" inputmode="numeric" placeholder='+
-  '"mis. 10000000" onchange="renderSetup()"></label><label>Risiko %'+
-  '<input id="risiko-setup" type="number" step="0.1" value="0.5" '+
-  'onchange="renderSetup()"></label><label>USDIDR<input id='+
+  '"mis. 10000000" value="'+escHtml(isianSetup.equity)+
+  '" oninput="simpanIsianSetup()" onchange="renderSetup()"></label>'+
+  '<label>Risiko %'+
+  '<input id="risiko-setup" type="number" step="0.1" value="'+
+  escHtml(isianSetup.risiko||'0.5')+
+  '" oninput="simpanIsianSetup()" onchange="renderSetup()"></label>'+
+  '<label>USDIDR<input id='+
   '"kurs-setup" type="number" inputmode="numeric" value="'+
-  (kursUsdIdr?Math.round(kursUsdIdr):'')+'" onchange="renderSetup()">'+
+  escHtml(isianSetup.kurs||(kursUsdIdr?String(Math.round(kursUsdIdr)):''))
+  +'" oninput="simpanIsianSetup()" onchange="renderSetup()">'+
+  '<button class="alat" onclick="renderSetup()">Hitung lot</button>'+
   '</label><button class="alat utama" onclick="bekukanSetup()">'+
   (setupBeku&&setupBeku.sym===pairAktif?'Bekukan ulang':'Bekukan setup')+
   '</button>'+(setupBeku?'<button class="alat" onclick='+
@@ -5374,9 +5584,7 @@ kanvas.addEventListener('pointerdown',e=>{
     jarakCubitAwal=Math.hypot(a.x-b.x,a.y-b.y);
     lebarCubitAwal=jendela.lebar;seret=null;
   }else if(penunjukAktif.size===1){
-    if(alatAktif!=='kursor'&&mulaiGambarObjek(pos)){
-     seret=null;return;
-    }
+    if(alatAktif!=='kursor'){mulaiGambarObjek(pos);seret=null;return;}
     const g=kanvas._geometri;
     seret={x:pos.x,y:pos.y,kanan:jendela.kanan,
       diSkala:!!(g&&pos.x>g.plotW),
@@ -5685,7 +5893,7 @@ function tekanLamaBatal(){
  if(timerTekanLama){clearTimeout(timerTekanLama);
   timerTekanLama=null;}
 }
-function pilihAlatGambar(id){
+async function pilihAlatGambar(id){
  if(abaikanKlikAlat){abaikanKlikAlat=false;return;}
  const a=ALAT_PETA[id];if(!a)return;
  if(id==='perbesar'){zoomTombol(1/1.35);return;}
@@ -5708,9 +5916,12 @@ function pilihAlatGambar(id){
    document.getElementById('sumber').textContent=
     'Gambar terkunci — buka kunci dulu untuk menghapus.';
    return;}
-  if(objekGambar.length&&
-     confirm('Hapus seluruh objek gambar simbol ini?')){
-   objekGambar=[];simpanObjek();gambar();}
+  if(!objekGambar.length)
+   tampilStatus('Belum ada objek gambar untuk dihapus.');
+  else if(await dialogKonfirmasi(
+     'Hapus seluruh objek gambar simbol ini?')){
+   objekGambar=[];simpanObjek();gambar();
+   tampilStatus('Seluruh objek gambar simbol ini dihapus.');}
   gambarLembarGambar();return;}
  alatAktif=id;gambarBerlangsung=null;objekSementara=null;
  tutupLembarGambar();gambarToolbar();gambar();
@@ -5749,7 +5960,7 @@ function hapusObjekTerdekat(pos){
  }else document.getElementById('sumber').textContent=
   'Tidak ada objek dekat ketukan itu.';
 }
-function teksUntukAlat(id){
+async function teksUntukAlat(id){
  if(id.startsWith('visual-'))return ALAT_PETA[id].ikon;
  if(id==='tanda-panah-atas')return '⬆';
  if(id==='tanda-panah-bawah')return '⬇';
@@ -5765,7 +5976,7 @@ function teksUntukAlat(id){
   komentar:'Komentar:',post:'Isi post:',ide:'Judul ide:',
   'gambar-url':'Alamat gambar (URL https):'};
  if(minta[id]!==undefined){
-  const v=prompt(minta[id],'');
+  const v=await dialogTeks(minta[id],'');
   return v===null?null:v.slice(0,300);
  }
  return '';
@@ -5776,7 +5987,7 @@ function buatObjekAlat(id,titik,teks){
   warna:id==='garis-horizontal'||id==='garis-vertikal'||
    id==='garis-persilangan'?'#f7b731':'#2962ff'};
 }
-function mulaiGambarObjek(pos){
+async function mulaiGambarObjek(pos){
  const alat=ALAT_PETA[alatAktif];
  if(!alat||alatAktif==='kursor')return false;
  if(alatAktif==='penghapus'){hapusObjekTerdekat(pos);return true;}
@@ -5788,7 +5999,7 @@ function mulaiGambarObjek(pos){
  const titik=titikDariPos(pos);if(!titik)return false;
  posAwalGambar=pos;
  if(alat.titik===1){
-  const teks=teksUntukAlat(alat.id);
+  const teks=await teksUntukAlat(alat.id);
   if(teks===null)return true;
   objekGambar.push(buatObjekAlat(alat.id,[titik],teks));
   simpanObjek();selesaiAlatGambar();gambar();return true;
@@ -6608,10 +6819,15 @@ function bagikanChart(){
  };
  if(navigator.share){
   navigator.share({title:'THETHINK CHART',text:teks})
-   .catch(()=>{});
+   .then(()=>tampilStatus('Chart dibagikan.'))
+   .catch(e=>{if(!e||e.name!=='AbortError')
+     dialogTeks('Bagikan: salin teks ini:',teks);});
  }else if(navigator.clipboard){
-  navigator.clipboard.writeText(teks).then(selesai).catch(selesai);
- }else selesai();
+  navigator.clipboard.writeText(teks)
+   .then(()=>{selesai();tampilStatus(
+     'Teks bagikan disalin; tempel ke tempat tujuan.');})
+   .catch(()=>dialogTeks('Bagikan: salin teks ini:',teks));
+ }else dialogTeks('Bagikan: salin teks ini:',teks);
 }
 
 // ===== Zona 1: fungsi menu bilah atas =====
@@ -6744,19 +6960,26 @@ async function pasangBanding(sym){
    if(r.ok&&Array.isArray(d.candles))cs=d.candles;
   }
   if(!cs.length&&PUBLIK_BINANCE[sym]){
-   const r=await fetch('https://api.binance.com/api/v3/klines?symbol='+
-    PUBLIK_BINANCE[sym]+'&interval='+tfInterval+'&limit=1000');
-   const d=await r.json();
-   if(Array.isArray(d))cs=d.map(c=>({t:+c[0],o:+c[1],h:+c[2],l:+c[3],
-    c:+c[4],v:+c[5]}));
+   // Lewat server (browser bisa ditolak Binance 451), bukan langsung.
+   const tfB=tfLabel.startsWith('S')||tfLabel.startsWith('X')?
+    'M5':tfLabel;
+   const r=await fetch('/api/candle-publik?instrumen='+
+    encodeURIComponent(sym)+'&tf='+tfB+'&limit=1000');
+   const d=await r.json().catch(()=>({}));
+   if(r.ok&&Array.isArray(d.candles))
+    cs=d.candles.map(c=>({t:+c.t,o:+c.o,h:+c.h,l:+c.l,
+     c:+c.c,v:+c.v||0}));
   }
  }catch(e){}
  if(!cs.length){
-  document.getElementById('sumber').textContent=
-   'Data bandingan '+sym+' belum tersedia.';
+  tampilStatus('Data bandingan '+sym+' belum tersedia: perlu kunci '+
+   'Exness tersambung untuk candle akun Anda, atau simbol publik '+
+   'Binance (BTC/ETH/emas PAXG). Overlay tidak digambar palsu.');
   return;
  }
  banding={sym:sym,label:sym,candles:cs};gambar();
+ tampilStatus('Overlay bandingan '+sym+' tampil (persen dari awal '+
+  'jendela).');
 }
 function hapusBanding(){banding=null;gambar();
  document.querySelectorAll('.menu-melayang').forEach(m=>m.hidden=true);}
@@ -6804,8 +7027,8 @@ function gambarMenuTemplat(){
   'indikator aktif sebagai templat…</div>';
  w.innerHTML=html;
 }
-function simpanTemplat(){
- const nama=prompt('Nama templat indikator:','Templat saya');if(!nama)return;
+async function simpanTemplat(){
+ const nama=await dialogTeks('Nama templat indikator:','Templat saya');if(!nama)return;
  const daftar=bacaSimpan('templat-indikator',[])
   .filter(t=>t.nama!==nama.trim());
  daftar.push({nama:nama.trim().slice(0,60),aktif:indAktif,
@@ -7940,13 +8163,13 @@ async function aksiKonteks(aksi){
   const teks=harga===null?'':String(harga);
   try{await navigator.clipboard.writeText(teks);
    statusZona3('Harga disalin: '+teks);}
-  catch(e){prompt('Salin harga:',teks);}
+  catch(e){await dialogTeks('Salin harga:',teks);}
   return;
  }
  if(aksi==='tempel'){
   let teks='';
   try{teks=await navigator.clipboard.readText();}
-  catch(e){teks=prompt('Tempel teks/harga:','')||'';}
+  catch(e){teks=await dialogTeks('Tempel teks/harga:','')||'';}
   teks=String(teks||'').trim();
   if(!teks)return;
   const angka=parseFloat(teks.replace(',','.'));
@@ -7978,7 +8201,7 @@ async function aksiKonteks(aksi){
   statusZona3(labelAktif+' ada di Favorit daftar pantau.');return;
  }
  if(aksi==='catatan'){
-  const teks=prompt('Catatan teks untuk '+labelAktif+':','');
+  const teks=await dialogTeks('Catatan teks untuk '+labelAktif+':','');
   if(!teks)return;
   const titik=konteksChart&&konteksChart.titik?konteksChart.titik:
    (candles.length?{t:candles[candles.length-1].t,
@@ -7996,7 +8219,7 @@ async function aksiKonteks(aksi){
   statusZona3(objekDiBelakang?'Gambar di belakang indikator.':
    'Gambar di depan indikator.');return;}
  if(aksi==='pindah'){
-  const tujuan=prompt('Pindah ke: ketik "terakhir", "awal", atau '+
+  const tujuan=await dialogTeks('Pindah ke: ketik "terakhir", "awal", atau '+
    'tanggal YYYY-MM-DD','terakhir');
   if(!tujuan)return;
   if(tujuan.toLowerCase().startsWith('awal')){
@@ -8032,9 +8255,9 @@ function bukaTemplatChart(){
    '<span>'+escHtml(x.jenisChart||'')+'</span></div>').join('')
   :'<div class="kosong">Belum ada templat chart lokal.</div>'));
 }
-function simpanTemplatChart(){
+async function simpanTemplatChart(){
  tutupMenuKonteks();
- const nama=prompt('Nama templat chart:','Templat saya');
+ const nama=await dialogTeks('Nama templat chart:','Templat saya');
  if(!nama)return;
  const daftar=bacaSimpan('templat-chart',[]);
  const items=(Array.isArray(daftar)?daftar:[])
@@ -8282,9 +8505,9 @@ function resetDrafAturChart(){
  aturChart=JSON.parse(JSON.stringify(drafAturChart));
  sinkronAturChart();gambarMenuAturChart();
 }
-function simpanTemplatAturChart(){
+async function simpanTemplatAturChart(){
  mulaiDrafAturChart();
- const nama=prompt('Nama templat pengaturan chart:','Templat saya');
+ const nama=await dialogTeks('Nama templat pengaturan chart:','Templat saya');
  if(!nama)return;
  const daftar=bacaSimpan('templat-chart',[]);
  const items=(Array.isArray(daftar)?daftar:[])
@@ -8495,6 +8718,9 @@ gambarMenuIndikator=function(){
    const d=REGISTRI_INDIKATOR[id];
    return (d.nama+' '+d.kat+' '+d.desk).toLowerCase().includes(q);
   });
+ }else if(tabIndikatorMenu!=='indikator'){
+  // Tab Strategi/Profil/Pola menampilkan seluruh isinya; kategori
+  // Favorit tab Indikator tidak boleh mengosongkannya.
  }else if(katIndikatorMenu==='Favorit'){
   ids=ids.filter(id=>indFavorit.includes(id));
  }else{
@@ -8982,11 +9208,11 @@ async function bagikanLayoutLokal(){
   if(navigator.share)await navigator.share(
    {title:'Tata letak THETHINK CHART',text:teks});
   else if(navigator.clipboard)await navigator.clipboard.writeText(teks);
-  else prompt('Salin tata letak lokal:',teks);
+  else await dialogTeks('Salin tata letak lokal:',teks);
   statusZona3('Tata letak dibagikan sebagai teks lokal; '+
    'belum diterbitkan ke server mana pun.');
  }catch(e){
-  prompt('Salin tata letak lokal:',teks);
+  await dialogTeks('Salin tata letak lokal:',teks);
  }
 }
 gambarMenuLayout=function(){
@@ -9198,8 +9424,8 @@ function salinReferProfil(kode){
  const teks='Coba THETHINK CHART. Kode lokal saya: '+kode+
   '. Analisis saja, bukan janji profit.';
  if(navigator.clipboard)navigator.clipboard.writeText(teks)
-  .catch(()=>prompt('Salin kode lokal:',teks));
- else prompt('Salin kode lokal:',teks);
+  .catch(()=>dialogTeks('Salin kode lokal:',teks));
+ else dialogTeks('Salin kode lokal:',teks);
  statusZona3('Kode refer lokal disalin; program referal belum dibuka.');
 }
 function nilaiProfil(n){
@@ -9497,12 +9723,12 @@ function simbolFeedAktif(){
    if(label===labelAktif)return feed||'';
  return simbol||'';
 }
-function reaksiIde(kunci,jenis){
+async function reaksiIde(kunci,jenis){
  const reaksi=bacaSimpan('reaksi-ide',{});
  const r=reaksi[kunci]||(reaksi[kunci]={});
  if(jenis==='suka')r.suka=!r.suka;
  else{
-  const teks=prompt('Komentar lokal untuk ide ini:');
+  const teks=await dialogTeks('Komentar lokal untuk ide ini:','');
   if(!teks)return;
   (r.komentar=r.komentar||[]).push(teks.slice(0,280));
  }
@@ -9668,8 +9894,10 @@ function pilihDaftarPantau(id){
   .forEach(m=>m.hidden=true);
  renderHalamanTab('daftar');
 }
-function tambahDaftarKhusus(){
- const nama=prompt('Nama daftar pantauan baru:');
+async function tambahDaftarKhusus(){
+ document.querySelectorAll('.menu-melayang')
+  .forEach(m=>m.hidden=true);
+ const nama=await dialogTeks('Nama daftar pantauan baru:','');
  if(!nama||!nama.trim())return;
  const daftar=daftarKhusus();
  const id='daftar-'+Date.now();
@@ -9686,6 +9914,7 @@ function bagianDariKategori(kat){
   'Kripto':'CRYPTO'}[kat]||'LAINNYA';}
 function tambahSimbolPantau(){
  gambarMenuTambahPantau();
+ menuBaruDibuka=Date.now();
  const menu=document.getElementById('menu-tambah-pantau');
  if(menu)menu.hidden=false;
  const cari=document.getElementById('cari-tambah-pantau');
@@ -9695,7 +9924,10 @@ function gambarMenuTambahPantau(){
  if(!w)return;
  const q=cariTambahPantau.trim().toUpperCase();
  let sumber=katalog.length?katalog.map(r=>({simbol:r.simbol,
-   kategori:r.kategori,ada_tick:r.ada_tick})):
+   kategori:r.kategori,ada_tick:r.ada_tick}))
+   .concat(Object.keys(PUBLIK_BINANCE)
+    .filter(sym=>!katalog.some(r=>r.simbol===sym))
+    .map(sym=>({simbol:sym,kategori:'Kripto',ada_tick:false}))):
   CANDLE_EXNESS.concat(favorit).map(sym=>({simbol:sym,
    kategori:'',ada_tick:false}));
  const terlihat=new Set();
@@ -9739,6 +9971,8 @@ function tambahSimbolKePantau(feed,kategori){
   tambahKeDaftarKhusus(label,feed,nama);
   renderHalamanTab('daftar');
  }
+ const menuTambah=document.getElementById('menu-tambah-pantau');
+ if(menuTambah)menuTambah.hidden=true;
  tampilStatus(label+' ditambah ke '+namaDaftarAktif()+
   ' dan tersimpan di akun Anda.');
  muatHargaPublik();}
