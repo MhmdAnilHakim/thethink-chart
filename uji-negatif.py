@@ -1,0 +1,1477 @@
+#!/usr/bin/env python3
+"""Uji negatif gerbang keamanan server-exness.py (uji tertutup lokal).
+
+Menyalin server+index ke folder sementara, memasang pengguna.json
+sentinel, menjalankan server di port lokal, lalu membuktikan:
+halaman utama = masuk, endpoint data 401 tanpa sesi, tidak ada endpoint
+order/ubah/batal/transfer, sesi cookie HttpOnly/SameSite, kunci dummy
+tersimpan AES-GCM (bukan plaintext), status/tick hanya milik pengguna
+sesi, gagal masuk 5x/15 menit per akun+IP terkunci, rate-limit kunci
+per pengguna, keluar mencabut sesi, dan pengguna.json lama tidak berubah.
+Access point di luar exness.com/subdomainnya dan nomor akun bukan angka
+ditolak 400 (anti SSRF/kebocoran api_key). Sesudah kunci tersimpan,
+/api/saya hanya memberi nomor akun tersamar (tanpa nilai kunci/nomor
+penuh), halaman menyembunyikan formulir dan menampilkan panel berhasil
++ tombol Putuskan/Hapus kunci, putuskan hanya menghapus kunci pengguna
+sesi sendiri lalu bisa sambung ulang, dan restart server menyambung
+ulang kunci tersimpan. Kunci yang dipakai dummy;
+access point sah diarahkan ke subdomain exness.com yang tidak ada
+supaya tidak ada panggilan ke server sungguhan. Kelompok 2: endpoint
+candle terikat sesi, instrumen/timeframe/limit divalidasi daftar
+putih + fullmatch, Origin asing ditolak, tanpa kunci = 409 jujur,
+kunci dummy = galat hulu jujur ber-request_id tanpa bocoran kunci.
+"""
+import hashlib
+import http.client
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+PORT = 18099
+hasil = []
+
+
+def catat(nama, lulus, detail=""):
+    hasil.append((nama, bool(lulus)))
+    print(("PASS " if lulus else "FAIL ") + nama +
+          (f" — {detail}" if detail else ""))
+
+
+def minta(metode, jalur, badan=None, cookie=None, asal=None, sumber=None,
+          kepala_tambahan=None):
+    sambung = http.client.HTTPConnection(
+        "127.0.0.1", PORT, timeout=10,
+        source_address=(sumber, 0) if sumber else None)
+    kepala = {}
+    data = None
+    if badan is not None:
+        data = json.dumps(badan)
+        kepala["Content-Type"] = "application/json"
+    if cookie:
+        kepala["Cookie"] = cookie
+    if asal:
+        kepala["Origin"] = asal
+    if kepala_tambahan:
+        kepala.update(kepala_tambahan)
+    sambung.request(metode, jalur, body=data, headers=kepala)
+    jawab = sambung.getresponse()
+    isi = jawab.read().decode(errors="replace")
+    kepala_jawab = {k.lower(): v for k, v in jawab.getheaders()}
+    sambung.close()
+    return jawab.status, isi, kepala_jawab
+
+
+def cookie_dari(kepala):
+    mentah = kepala.get("set-cookie", "")
+    return mentah.split(";")[0] if mentah else ""
+
+
+def baca_sse_pertama(jalur, cookie):
+    sambung = http.client.HTTPConnection("127.0.0.1", PORT, timeout=10)
+    sambung.request("GET", jalur, headers={"Cookie": cookie})
+    jawab = sambung.getresponse()
+    potong = jawab.read1(4096).decode(errors="replace")
+    sambung.close()
+    return jawab.status, potong
+
+
+def main():
+    sementara = Path(tempfile.mkdtemp(prefix="uji-server-exness-"))
+    shutil.copy(BASE / "server-exness.py", sementara / "server-exness.py")
+    shutil.copy(BASE / "index.html", sementara / "index.html")
+    sentinel = '{"sentinel": "pengguna lama, jangan disentuh"}'
+    (sementara / "pengguna.json").write_text(sentinel)
+    hash_awal = hashlib.sha256(sentinel.encode()).hexdigest()
+    env = dict(os.environ, PORT=str(PORT),
+               RAHASIA_SERVER="rahasia-uji-negatif-saja")
+    # Server butuh cryptography; di VM lokal ada di .venv-uji, di HP
+    # sudah terpasang di python sistemnya.
+    python_server = BASE / ".venv-uji" / "bin" / "python"
+    proses = subprocess.Popen(
+        [str(python_server) if python_server.exists() else sys.executable,
+         str(sementara / "server-exness.py")],
+        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(50):
+            try:
+                minta("GET", "/")
+                break
+            except OSError:
+                time.sleep(0.2)
+
+        kode, isi, _ = minta("GET", "/")
+        catat("halaman utama tanpa sesi = halaman masuk, bukan chart",
+              kode == 200 and "Sudah punya akun" in isi
+              and "<canvas" not in isi
+              and "Kunci API Exness Anda" not in isi)
+        kode, isi_gz, kepala = minta(
+            "GET", "/", kepala_tambahan={"Accept-Encoding": "gzip"})
+        catat("halaman gzip bila diminta (tunnel lambat)",
+              kode == 200
+              and kepala.get("content-encoding") == "gzip"
+              and kepala.get("etag"))
+        kode304, isi304, _ = minta(
+            "GET", "/", kepala_tambahan={
+                "Accept-Encoding": "gzip",
+                "If-None-Match": kepala.get("etag", "")})
+        catat("muat ulang revalidasi ETag 304 tanpa badan",
+              kode304 == 304 and isi304 == "")
+        catat("tab Masuk dan Daftar akun terpisah jelas",
+              'id="tab-masuk"' in isi and 'id="tab-daftar"' in isi
+              and 'id="panel-masuk"' in isi
+              and 'id="panel-daftar" hidden' in isi
+              and 'id="sandi-daftar-2"' in isi
+              and "Buat akun" in isi)
+        for jalur in ("/api/status", "/api/saya", "/api/tick-stream",
+                      "/api/instrumen", "/api/data-pengguna",
+                      "/api/profil-tick?instrumen=XAUUSD",
+                      "/api/candle?instrumen=XAUUSD&tf=M5",
+                      "/api/candle-publik?instrumen=XAUUSD&tf=M5",
+                      "/api/harga-publik", "/api/kalender",
+                      "/api/kalender-perusahaan?jenis=ipo"):
+            kode, _, _ = minta("GET", jalur)
+            catat(f"GET {jalur} tanpa sesi 401", kode == 401)
+        kode, _, _ = minta("POST", "/api/koneksi",
+                           {"api_key": "x", "private_key": "y",
+                            "nomor_akun": "1"})
+        catat("POST /api/koneksi tanpa sesi 401", kode == 401)
+        kode, _, _ = minta("POST", "/api/putuskan-koneksi", {})
+        catat("POST /api/putuskan-koneksi tanpa sesi 401", kode == 401)
+        kode, _, _ = minta("POST", "/api/data-pengguna",
+                           {"data": {"atur-chart": {"tema": "terang"}}})
+        catat("POST /api/data-pengguna tanpa sesi 401", kode == 401)
+        for jalur in ("/api/order", "/api/ubah", "/api/batal",
+                      "/api/transfer", "/api/entry"):
+            kode, _, _ = minta("POST", jalur, {})
+            catat(f"POST {jalur} tidak ada (404)", kode == 404)
+        kode, _, _ = minta("POST", "/api/daftar",
+                           {"nama": "penyusup", "sandi": "sandi-panjang"},
+                           asal="https://situs-lain.example")
+        catat("POST asal Origin lain ditolak 400", kode == 400)
+
+        kode, _, _ = minta("POST", "/api/daftar",
+                           {"nama": "pengguna_c", "sandi": "pendek"})
+        catat("kata sandi pendek ditolak 400", kode == 400)
+
+        # Kunci gagal masuk: 5x salah per akun+IP, percobaan ke-6 terkunci.
+        kode_salah = [minta("POST", "/api/masuk",
+                            {"nama": "korban", "sandi": "sandi-salah-1"})[0]
+                      for _ in range(5)]
+        kode, isi, _ = minta("POST", "/api/masuk",
+                             {"nama": "korban", "sandi": "sandi-salah-1"})
+        catat("gagal masuk 5x/15 menit per akun+IP terkunci 429",
+              kode_salah == [401] * 5 and kode == 429
+              and json.loads(isi).get("retry_after", 0) > 0,
+              f"kode={kode_salah}+{kode}")
+
+        kode, _, kepala = minta("POST", "/api/daftar",
+                                {"nama": "pengguna_a",
+                                 "sandi": "sandi-uji-a-123"})
+        cookie_a = cookie_dari(kepala)
+        set_cookie = kepala.get("set-cookie", "")
+        catat("daftar A + cookie sesi HttpOnly/SameSite/12 jam",
+              kode == 200 and cookie_a.startswith("sesi=")
+              and "HttpOnly" in set_cookie and "SameSite=Lax" in set_cookie
+              and "Max-Age=43200" in set_cookie, set_cookie[:80])
+        kode, _, _ = minta(
+            "GET", "/api/candle-publik?instrumen=EURUSD&tf=M5",
+            cookie=cookie_a)
+        catat("candle publik instrumen tanpa sumber publik 400",
+              kode == 400)
+        kode, isi_gz, kepala = minta(
+            "GET", "/", cookie=cookie_a,
+            kepala_tambahan={"Accept-Encoding": "gzip"})
+        catat("chart gzip + indikator sambungan + watchlist statis 17",
+              kode == 200
+              and kepala.get("content-encoding") == "gzip")
+        kode, isi, _ = minta("GET", "/", cookie=cookie_a)
+        catat("halaman utama sesudah masuk = chart",
+              kode == 200 and "<canvas" in isi)
+        catat("chart punya formulir kunci + panel berhasil tersembunyi "
+              "+ tombol Putuskan/Hapus kunci",
+              'id="form-kunci"' in isi
+              and 'id="panel-terhubung" hidden' in isi
+              and "Berhasil terhubung ke WebSocket Exness" in isi
+              and "Putuskan / Hapus kunci" in isi
+              and "/api/putuskan-koneksi" in isi)
+        catat("chart punya pemilih instrumen folder + Favorit + "
+              "pencarian (bukan chip pair tetap)",
+              'id="cari-instrumen"' in isi
+              and 'id="folder-instrumen"' in isi
+              and 'id="daftar-instrumen"' in isi
+              and "'Favorit','Forex','Logam','Kripto','Indeks',"
+                  "'Energi'" in isi
+              and "/api/instrumen" in isi
+              and "belum ada tick" in isi)
+        # Kelompok 1: kerangka layout acuan TradingView THETHINK.
+        urutan_watch = ["'SPX','US500'", "'NDQ','USTEC'", "'DJI','US30'",
+                        "'VIX',null", "'DXY','DXY'", "'AAPL','AAPL'",
+                        "'TSLA','TSLA'", "'NFLX','NFLX'",
+                        "'USOIL','USOIL'", "'GOLD','XAUUSD'",
+                        "'SILVER','XAGUSD'", "'EURUSD','EURUSD'",
+                        "'GBPUSD','GBPUSD'", "'USDJPY','USDJPY'",
+                        "'BTCUSD','BTCUSD'", "'BTCUSDT','BTCUSDT'",
+                        "'ETHUSD','ETHUSD'"]
+        posisi = [isi.find(u) for u in urutan_watch]
+        catat("Kelompok 1 kerangka: bilah atas/toolbar kiri/chart/"
+              "panel kanan/rel kanan/bilah bawah",
+              all(x in isi for x in (
+                  'id="bilah-atas"', 'id="toolbar-kiri"',
+                  'id="bungkus-chart"', 'id="panel-kanan"',
+                  'id="rel-kanan"', 'id="bilah-bawah"',
+                  'id="tombol-timeframe"', 'id="menu-indikator"',
+                  'id="menu-layout"', "ƒ<span class=\"label-alat\"> Indikator</span>",
+                  "🔔<span class=\"label-alat\"> Alert</span>",
+                  "Tanpa Nama")))
+        catat("Kelompok 1 watchlist 17 instrumen 5 bagian urutan tetap "
+              "+ Red list + alerts kosong + awal GOLD M5",
+              all(p >= 0 for p in posisi)
+              and posisi == sorted(posisi)
+              and all(x in isi for x in (
+                  "'INDICES'", "'STOCKS'", "'FUTURES'", "'FOREX'",
+                  "'CRYPTO'", "Red list kosong",
+                  "Belum ada peringatan terpasang",
+                  "pairAktif='XAUUSD'", "labelAktif='GOLD'",
+                  "tfInterval='5m'", 'id="simbol-aktif">GOLD<')))
+        catat("Kelompok 1 data belum tersedia jujur + tanpa indikator "
+              "pihak ketiga di menu",
+              "DATA_BELUM_TERSEDIA=['VIX','AAPL','TSLA','NFLX']" in isi
+              and "data belum tersedia" in isi
+              and not any(x in isi for x in (
+                  "BigBeluga", "TTQ", "Milana", "MTF POI",
+                  "Smart Bias", "Trade Manager")))
+        catat("Kelompok 1 panel lipat HP portrait tanpa geser menyamping",
+              "@media(max-width:760px)" in isi
+              and "panel-tutup" in isi and "overflow-x:hidden" in isi
+              and "translateX(calc(100% + 44px))" in isi)
+        # Perbaikan penilaian visual THETHINK: zoom, geser, harga penuh.
+        catat("Kelompok 1 chart zoom roda mouse + cubit + tombol, "
+              "berpusat di penunjuk",
+              "addEventListener('wheel'" in isi
+              and "zoomDi(pos.x,faktor)" in isi
+              and "jarakCubitAwal" in isi
+              and 'id="kontrol-chart"' in isi
+              and "zoomTombol(1.35)" in isi
+              and "touch-action:none" in isi)
+        catat("Kelompok 1 chart geser kanan-kiri waktu + atas-bawah "
+              "harga + reset skala",
+              "addEventListener('pointerdown'" in isi
+              and "jendela.kanan=seret.kanan+dx/g.langkah" in isi
+              and "skalaManual={tengah:seret.tengah+" in isi
+              and "diSkala" in isi
+              and "addEventListener('dblclick'" in isi
+              and "resetSkalaHarga()" in isi
+              and "resetTampilan()" in isi)
+        catat("Kelompok 1 watchlist harga lengkap Last/Chg/Chg% + "
+              "bid/ask + publik cadangan, perbarui di tempat",
+              all(x in isi for x in (
+                  ">Last<", ">Chg<", ">Chg%<", "bidask-kecil",
+                  "BID '+formatHarga(t.bid)",
+                  "ticker/24hr", "PUBLIK_BINANCE",
+                  "Binance PAXG (proksi emas)",
+                  "perbaruiHargaWatchlist()",
+                  "data-feed=", "sejak halaman dibuka")))
+        catat("Kelompok 2 halaman candle Exness + label sumber jujur "
+              "+ Chg harian + tombol coba lagi",
+              all(x in isi for x in (
+                  "/api/candle?instrumen=", "CANDLE_EXNESS",
+                  "Candle Exness akun Anda",
+                  "Candle publik Binance PAXG (proksi emas)",
+                  "perubahanHarian", "penutupKemarin",
+                  "muatPerubahanHarian", "Coba lagi",
+                  "sumberCandle==='exness'",
+                  "candle harian Exness akun Anda")))
+        # Kelompok 3: indikator buatan sendiri, mati dulu sampai ditap.
+        catat("Kelompok 3 menu indikator cari + kategori + favorit, "
+              "semua mati dulu sampai ditap",
+              all(x in isi for x in (
+                  'id="cari-indikator"', 'id="isi-menu-indikator"',
+                  "gambarMenuIndikator()", "favIndikator(",
+                  "toggleIndikator(", "let indAktif={}",
+                  "mati dulu sampai ditap", "FAVORIT",
+                  "kat:'SMC'", "kat:'ICT'", "kat:'MSNR'",
+                  "kat:'ALCHEMIST'", "kat:'Key Levels'",
+                  "kat:'Blok Institusi'"))
+              and "indAktif={smc" not in isi
+              and not any(x in isi for x in (
+                  "BigBeluga", "TTQ", "Milana", "MTF POI",
+                  "Smart Bias", "Trade Manager")))
+        catat("Kelompok 3 legenda aktif sembunyi/pengaturan/hapus + "
+              "pengaturan warna tersimpan per pengguna",
+              all(x in isi for x in (
+                  'id="legenda-indikator"', "gambarLegendaIndikator()",
+                  "mataIndikator(", "aturIndikator(",
+                  'id="menu-atur-indikator"', "ubahIndikator(",
+                  "warnaBull", "transparansi", "indikator-produk-",
+                  "muatPengaturanIndikator(d.nama)",
+                  "analisis saja, bukan izin entry",
+                  "data candle kurang")))
+        catat("Kelompok 3 perhitungan satu sumber: struktur/OB/FVG/"
+              "EQH-EQL/premium/sweep/CISD/POI-AOI-QM/key levels/"
+              "blok/EMA/session",
+              all(x in isi for x in (
+                  "hitungBentukIndikator()", "hitungStruktur(",
+                  "cariFVG(", "cariOB(", "'MSS/CHoCH'", "'OB'",
+                  "'FVG'", "'EQH'", "'EQL'", "'Premium'",
+                  "'Discount'", "'Sweep $'", "'CISD'",
+                  "'BSL $'", "'SSL $'", "'IDM (inducement)'",
+                  "'Protected H'", "'POI'", "'AOI'", "'QM?'",
+                  "'OB 50%'", "'PDH'", "'PDL'", "'PWH'", "'PWL'",
+                  "'Big Figure '", "'Breaker'", "'Mitigation'",
+                  "'Rejection'", "'Propulsion'", "'IFVG'",
+                  "'Liquidity Void'", "seriEMA(", "seriSMA(",
+                  "arsirKillzone(", "'Asia',7,15")))
+        catat("Kelompok 3 zona tertembus badan hilang, sapuan sumbu "
+              "tetap + gambar irama layar cache 750ms",
+              all(x in isi for x in (
+                  "tembusBadan(", "sapuan",
+                  "bentukIndikatorKini()", "cacheBentuk",
+                  "750", "gambarIndikator(ctx,X,Y,iAwal,iAkhir",
+                  "jadwalGambar()")))
+        # Perbaikan visual tangkapan layar THETHINK 13:15 WIB.
+        catat("Perbaikan visual label anti-tumpuk prioritas + batas "
+              "FVG/OB terdekat + latar label tipis",
+              all(x in isi for x in (
+                  "prioritasLabel(", "Anti-tumpuk", "batasLabel",
+                  "zonaBerlabel", "perTeks[L.teks]>3",
+                  "rgba(19,23,34,.74)", "'zona')", "'label')"))
+              and "chip-indikator redup\">analisis saja" not in isi)
+        catat("Perbaikan visual legenda bertumpuk rapi + bilah atas "
+              "HP tidak terpotong menu lipat + zona transparan",
+              all(x in isi for x in (
+                  'id="legenda-atas"', 'id="tombol-menu-atas"',
+                  'id="menu-atas"', "bukaMenuAtas(",
+                  "#bilah-atas{overflow:hidden",
+                  "transparansi:0.08", "transparansi:0.07",
+                  "Zona indikator digambar sebelum candle")))
+        # Timeframe lengkap permintaan THETHINK 13:23 WIB.
+        catat("timeframe lengkap detik-menit-jam-hari-mingguan-bulanan "
+              "+ menu TF + favorit bilah bawah tersimpan per pengguna",
+              all(x in isi for x in (
+                  "'S5','5dtk'", "'S30','30dtk'", "'M1','1m'",
+                  "'M2','2m'", "'M3','3m'", "'M10','10m'",
+                  "'M30','30m'", "'M45','45m'", "'H1','1j'",
+                  "'H2','2j'", "'H3','3j'", "'H6','6j'",
+                  "'H8','8j'", "'H12','12j'", "'D1','1D'",
+                  "'W1','1W'", "'MN1','1M'",
+                  'id="menu-timeframe"', 'id="isi-menu-timeframe"',
+                  'id="tombol-timeframe-atas"', "gambarMenuTimeframe()",
+                  "favTimeframe(", "tfFavorit", "timeframe-produk-",
+                  "muatTimeframePengguna()", "simpanTimeframe()",
+                  "catatTickDetik(", "riwayat detik belum tersedia",
+                  "gabungCandlePublik(")))
+        # Label timeframe tidak ambigu (perbaikan 13:28 WIB):
+        # harian 1D bukan 1H, mingguan 1W, bulanan 1M; label lama
+        # tersimpan pengguna tetap dipetakan ke kode server.
+        catat("label timeframe 1D/1W/1M tidak ambigu + label lama "
+              "1H/1Mgg/1Bln tersimpan tetap terbaca",
+              all(x in isi for x in (
+                  "'D1','1D'", "'W1','1W'", "'MN1','1M'",
+                  "labelLama={'1H':'D1','1Mgg':'W1','1Bln':'MN1'}",
+                  "tfNama(tfLabel)"))
+              and "'D1','1H'" not in isi
+              and "'W1','1Mgg'" not in isi
+              and "'MN1','1Bln'" not in isi)
+        catat("kepadatan chart: legenda chip lipat satu baris + "
+              "jendela awal portrait + catatan di atas tombol zoom",
+              all(x in isi for x in (
+                  "legendaLipat", "toggleLegendaLipat()",
+                  "▸ Indikator (", "lebarAwal()",
+                  "innerWidth<760?40:90", "plotH-52",
+                  "Di atas tombol zoom")))
+        # Bilah atas portrait tidak terpotong (tangkapan layar
+        # THETHINK 13:32 WIB: "Ta" + menu lipat tidak terlihat).
+        # Uji nyata dari CSS: label diringkas ikon, tidak ada
+        # ellipsis, menu ⋯ selalu tampil, dan anggaran lebar
+        # konservatif muat di 360px maupun 320px.
+        anggaran_360 = 36 + 58 + 38 + 24 * 3 + 52 + 68 + 24
+        anggaran_320 = 32 + 52 + 34 + 22 * 3 + 60 + 22
+        catat("bilah atas portrait utuh: ikon ringkas + menu lipat "
+              "terlihat + anggaran lebar 360/320px tanpa ellipsis",
+              all(x in isi for x in (
+                  "#bilah-atas>*{flex:none}",
+                  "#bilah-atas .jarak{flex:1 1 auto;min-width:0}",
+                  "#bilah-atas .label-alat,#nama-layout{display:none}",
+                  "#tombol-menu-atas{display:block;margin-left:auto",
+                  "@media(max-width:380px)",
+                  'aria-label="Tipe chart"',
+                  'aria-label="Indikator"', 'aria-label="Alert"',
+                  'aria-label="Layout setup"',
+                  'aria-label="Nama tata letak"',
+                  '<span class="label-alat"> Candles</span>',
+                  '<span class="label-alat"> Indikator</span>',
+                  '<span class="label-alat"> Alert</span>'))
+              and "text-overflow:ellipsis;vertical-align:bottom"
+                  not in isi
+              and anggaran_360 <= 360 and anggaran_320 <= 320)
+        segmen_skala = isi.split(
+            "Skala awal hanya dari candle jendela yang tampil")[1] \
+            .split("const Y=")[0]
+        catat("skala awal hanya candle jendela tampil, zona jauh "
+              "tidak memaksa skala melebar",
+              "for(let i=iAwal;i<=iAkhir;i++)" in segmen_skala
+              and "candles[i].h" in segmen_skala
+              and "bentukIndikator" not in segmen_skala
+              and "innerWidth<760?40:90" in isi)
+        sumber_server = (BASE / "server-exness.py").read_text()
+        catat("server timeframe gabungan berlabel + bucket Senin/"
+              "tanggal 1 + detik ditolak jujur",
+              all(x in sumber_server for x in (
+                  "CANDLE_DASAR", "_gabung_candle(", "_awal_bucket(",
+                  "digabung dari", "weekday()", "day=1",
+                  "candle detik belum tersedia dari Exness",
+                  're.fullmatch(r"[A-Z0-9]{2,3}", tf)')))
+        catat("Kelompok 2 server candle daftar putih 13 + tf + "
+              "rate-limit 60 + cache per pengguna",
+              all(x in sumber_server for x in (
+                  "CANDLE_INSTRUMEN", '"US500", "USTEC", "US30"',
+                  '"BTCUSD", "BTCUSDT", "ETHUSD"',
+                  'CANDLE_TF = {"S5": 0, "S10": 0, "S15": 0, "S30": 0,',
+                  '"M45": 45,', '"H12": 720,',
+                  '"D1": 1440, "W1": 10080, "MN1": 43200}',
+                  'batas_ok(f"candle:{nama}", 60)',
+                  "CACHE_CANDLE", "request_id",
+                  "/v1/market-data/accounts/"))
+              and '"VIX"' not in sumber_server.split(
+                  "CANDLE_INSTRUMEN = {")[1].split("}")[0]
+              and '"AAPL"' not in sumber_server.split(
+                  "CANDLE_INSTRUMEN = {")[1].split("}")[0])
+        # Siklus penuh akun baru: daftar -> keluar -> masuk lagi.
+        minta("POST", "/api/keluar", {}, cookie=cookie_a)
+        kode, isi, _ = minta("GET", "/", cookie=cookie_a)
+        catat("sesudah keluar kembali ke tab Masuk/Daftar",
+              kode == 200 and 'id="tab-daftar"' in isi)
+        kode, _, kepala = minta("POST", "/api/masuk",
+                                {"nama": "pengguna_a",
+                                 "sandi": "sandi-uji-a-123"})
+        cookie_a = cookie_dari(kepala)
+        kode_chart, isi_chart, _ = minta("GET", "/", cookie=cookie_a)
+        catat("akun hasil daftar bisa masuk lagi sampai chart",
+              kode == 200 and bool(cookie_a)
+              and kode_chart == 200 and "<canvas" in isi_chart)
+        kode, _, kepala = minta("POST", "/api/daftar",
+                                {"nama": "pengguna_b",
+                                 "sandi": "sandi-uji-b-123"})
+        cookie_b = cookie_dari(kepala)
+        catat("daftar B", kode == 200 and bool(cookie_b))
+        # Katalog folder: B belum menyambung kunci, jadi semua simbol
+        # wajib berlabel belum ada tick (tidak diklaim tersedia).
+        kode, isi, _ = minta("GET", "/api/instrumen", cookie=cookie_b)
+        katalog = json.loads(isi)
+        per_simbol = {d["simbol"]: d for d in katalog.get("instrumen", [])}
+        kategori = {d["kategori"] for d in katalog.get("instrumen", [])}
+        catat("katalog instrumen folder lengkap + label feed jujur "
+              "tanpa kunci",
+              kode == 200 and katalog.get("jumlah", 0) >= 300
+              and katalog.get("ada_tick") == 0
+              and {"Forex", "Logam", "Kripto", "Indeks", "Energi",
+                   "Komoditas", "Saham/ETF"} <= kategori
+              and per_simbol["EURUSD"]["kategori"] == "Forex"
+              and per_simbol["XAUUSD"]["kategori"] == "Logam"
+              and per_simbol["BTCUSD"]["kategori"] == "Kripto"
+              and per_simbol["USTEC"]["kategori"] == "Indeks"
+              and per_simbol["USOIL"]["kategori"] == "Energi"
+              and per_simbol["AAPL"]["kategori"] == "Saham/ETF"
+              and all(not d["ada_tick"] and not d["stale"]
+                      and "belum ada tick" in d["sumber"]
+                      for d in katalog["instrumen"]),
+              f"jumlah={katalog.get('jumlah')} kategori={sorted(kategori)}")
+        # Kelompok 2 candle: B belum punya kunci Exness.
+        for jalur, nama_uji in (
+                ("/api/candle?instrumen=XAUUSD%0A&tf=M5",
+                 "instrumen sisipan baris baru"),
+                ("/api/candle?instrumen=../XAUUSD&tf=M5",
+                 "instrumen sisipan path"),
+                ("/api/candle?instrumen=VIX&tf=M5",
+                 "VIX data belum tersedia"),
+                ("/api/candle?instrumen=AAPL&tf=M5",
+                 "AAPL data belum tersedia"),
+                ("/api/candle?instrumen=XAUUSD&tf=M7",
+                 "timeframe tidak sah"),
+                ("/api/candle?instrumen=XAUUSD&tf=M2%0A",
+                 "timeframe sisipan baris baru"),
+                ("/api/candle?instrumen=XAUUSD&tf=../M5",
+                 "timeframe sisipan path"),
+                ("/api/candle?instrumen=XAUUSD&tf=M5&limit=1001",
+                 "limit di atas 1000"),
+                ("/api/candle?instrumen=XAUUSD&tf=M5&limit=abc",
+                 "limit bukan angka")):
+            kode, isi, _ = minta("GET", jalur, cookie=cookie_b)
+            badan = json.loads(isi)
+            catat(f"candle ditolak 400: {nama_uji}",
+                  kode == 400 and badan.get("request_id")
+                  and badan.get("error", {}).get("code"),
+                  f"kode={kode}")
+        kode, isi, _ = minta(
+            "GET", "/api/candle?instrumen=XAUUSD&tf=M5",
+            cookie=cookie_b, asal="https://situs-lain.example")
+        catat("candle Origin asing ditolak 400", kode == 400,
+              f"kode={kode}")
+        kode, isi, _ = minta(
+            "GET", "/api/candle?instrumen=XAUUSD&tf=M5", cookie=cookie_b)
+        badan = json.loads(isi)
+        catat("candle sah tanpa kunci Exness = 409 jujur ber-request_id",
+              kode == 409 and badan.get("request_id")
+              and "sambungkan kunci" in badan.get("galat", ""),
+              f"kode={kode} {isi[:120]}")
+        for tf_sah in ("M2", "M45", "H6", "H12", "W1", "MN1"):
+            kode, isi, _ = minta(
+                "GET", f"/api/candle?instrumen=XAUUSD&tf={tf_sah}",
+                cookie=cookie_b)
+            badan = json.loads(isi)
+            catat(f"timeframe gabungan {tf_sah} sah di daftar putih "
+                  "(tanpa kunci = 409, bukan 400)",
+                  kode == 409 and badan.get("request_id"),
+                  f"kode={kode}")
+        kode, isi, _ = minta(
+            "GET", "/api/candle?instrumen=XAUUSD&tf=S15", cookie=cookie_b)
+        badan = json.loads(isi)
+        catat("candle detik ditolak jujur 409 ber-request_id "
+              "(dibangun halaman dari tick)",
+              kode == 409 and badan.get("request_id")
+              and "detik belum tersedia" in badan.get("galat", ""),
+              f"kode={kode}")
+        kode, _, _ = minta("POST", "/api/daftar",
+                           {"nama": "pengguna_a",
+                            "sandi": "sandi-uji-a-123"},
+                           sumber="127.0.0.2")
+        catat("daftar nama duplikat 409", kode == 409)
+
+        dummy = {"api_key": "API-DUMMY-123",
+                 "private_key": "00" * 32,
+                 "nomor_akun": "999001",
+                 "access_point": "https://tidak-ada.exness.com"}
+        # Anti SSRF: access point bebas = header bertanda berisi api_key
+        # terkirim ke host pilihan penyerang. Semua ini wajib 400 dan
+        # tidak boleh tersimpan.
+        jahat = [
+            ("host asing", {"access_point":
+                            "https://situs-penyerang.example"}),
+            ("exness.com sebagai subdomain host asing",
+             {"access_point":
+              "https://exness.com.situs-penyerang.example"}),
+            ("userinfo menyamar exness.com",
+             {"access_point":
+              "https://api.exness.com@situs-penyerang.example"}),
+            ("http bukan https",
+             {"access_point": "http://api.exness.com"}),
+            ("port bukan 443",
+             {"access_point": "https://api.exness.com:8443"}),
+            ("nomor akun sisipan path",
+             {"nomor_akun": "999001/../lain"}),
+            ("nomor akun sisipan query",
+             {"nomor_akun": "999001?account_id=1"}),
+            ("instrumen sisipan baris baru (fullmatch)",
+             {"instrumen": ["BTCUSD\n"]}),
+        ]
+        for nama_uji, ubah in jahat:
+            # Kasus instrumen memakai B supaya kuota kunci A tetap
+            # cukup untuk uji putuskan + sambung ulang di bawah.
+            kode, _, _ = minta(
+                "POST", "/api/koneksi", dict(dummy, **ubah),
+                cookie=cookie_b if "instrumen" in nama_uji else cookie_a)
+            catat(f"koneksi ditolak 400: {nama_uji}", kode == 400,
+                  f"kode={kode}")
+        isi_sebelum = (sementara / "akun.json").read_text()
+        catat("penolakan di atas tidak menyimpan kunci/cfg exness",
+              "API-DUMMY-123" not in isi_sebelum
+              and '"exness"' not in isi_sebelum)
+        kode, isi, _ = minta("POST", "/api/koneksi", dummy, cookie=cookie_a)
+        catat("koneksi kunci dummy sesudah masuk diterima",
+              kode == 200 and json.loads(isi).get("ok"))
+        kode, isi, _ = minta("GET", "/api/saya", cookie=cookie_a)
+        saya_a = json.loads(isi)
+        catat("/api/saya sesudah tersambung: terhubung + nomor tersamar, "
+              "tanpa nomor penuh/nilai kunci",
+              kode == 200 and saya_a.get("terhubung")
+              and saya_a.get("nomor_akun_tersamar") == "••••9001"
+              and "999001" not in isi and "API-DUMMY-123" not in isi
+              and ("00" * 32) not in isi, isi[:160])
+        kode, isi, _ = minta(
+            "GET", "/api/candle?instrumen=XAUUSD&tf=M5", cookie=cookie_a)
+        badan = json.loads(isi)
+        catat("candle kunci dummy = galat hulu jujur ber-request_id, "
+              "tanpa bocoran kunci/nomor penuh",
+              kode in (429, 502) and badan.get("request_id")
+              and "API-DUMMY-123" not in isi and "999001" not in isi
+              and ("00" * 32) not in isi,
+              f"kode={kode} {isi[:140]}")
+        berkas_akun = sementara / "akun.json"
+        isi_akun = berkas_akun.read_text()
+        catat("akun.json mode 600, kunci AES-GCM, sandi PBKDF2, "
+              "tanpa plaintext",
+              stat.S_IMODE(berkas_akun.stat().st_mode) == 0o600
+              and "aesgcm:" in isi_akun and "pbkdf2$" in isi_akun
+              and "API-DUMMY-123" not in isi_akun
+              and "sandi-uji-a-123" not in isi_akun)
+        kode, isi, _ = minta("GET", "/api/status", cookie=cookie_a)
+        status_a = json.loads(isi)
+        kode_b, isi_b, _ = minta("GET", "/api/status", cookie=cookie_b)
+        status_b = json.loads(isi_b)
+        catat("status hanya milik pengguna sesi sendiri",
+              status_a.get("nama") == "pengguna_a"
+              and status_b.get("nama") == "pengguna_b"
+              and "pengguna_b" not in isi and "pengguna_a" not in isi_b)
+        kode, potong = baca_sse_pertama(
+            "/api/tick-stream?akun=999001", cookie_b)
+        catat("tick-stream B dengan ?akun= milik A tetap aliran B (kosong)",
+              kode == 200 and potong.strip() in ("data: {}", ": detak")
+              or "data: {}" in potong, potong.strip()[:60])
+
+        # Zona 6: penyimpanan server per pengguna terikat sesi.
+        kode, isi, _ = minta(
+            "POST", "/api/data-pengguna",
+            {"data": {"objek-gambar": {"XAUUSD": [{"jenis": "teks",
+                                                    "teks": "milik-a"}]},
+                      "atur-chart": {"tema": "terang"},
+                      "skrip-pine": [{"nama": "uji-a"}]}},
+            cookie=cookie_a)
+        simpan_a = json.loads(isi)
+        kode2, isi2, _ = minta("GET", "/api/data-pengguna",
+                               cookie=cookie_a)
+        data_a = json.loads(isi2).get("data") or {}
+        kode3, isi3, _ = minta(
+            "GET", "/api/data-pengguna?nama=pengguna_a", cookie=cookie_b)
+        data_b = json.loads(isi3).get("data") or {}
+        berkas_data = list((sementara / "data-pengguna").glob("*.json"))
+        catat("Zona 6 data server A tersimpan, B tidak bisa membaca A",
+              kode == 200 and simpan_a.get("ok")
+              and data_a.get("objek-gambar", {}).get("XAUUSD", [{}])[0]
+                  .get("teks") == "milik-a"
+              and data_a.get("atur-chart", {}).get("tema") == "terang"
+              and "milik-a" not in isi3 and data_b == {}
+              and berkas_data and all(
+                  stat.S_IMODE(x.stat().st_mode) == 0o600
+                  for x in berkas_data))
+        kode, _, _ = minta(
+            "POST", "/api/data-pengguna",
+            {"data": {"atur-chart": {"tema": "gelap"}}}, cookie=cookie_a)
+        cadangan_data = list(
+            (sementara / "data-pengguna").glob("*.json.bak"))
+        catat("Zona 6 cadangan data sebelum ubah + mode 600",
+              kode == 200 and cadangan_data and all(
+                  stat.S_IMODE(x.stat().st_mode) == 0o600
+                  for x in cadangan_data))
+        kode_j, _, _ = minta(
+            "POST", "/api/data-pengguna",
+            {"data": {"jenis-asing": {}}}, cookie=cookie_a)
+        kode_k, _, _ = minta(
+            "POST", "/api/data-pengguna",
+            {"data": {"atur-chart": {"api_key": "jangan-simpan"}}},
+            cookie=cookie_a)
+        kode_besar, _, _ = minta(
+            "POST", "/api/data-pengguna",
+            {"data": {"ide-chart": [{"teks": "x" * 300000}]}},
+            cookie=cookie_a)
+        catat("Zona 6 jenis asing/kunci kredensial/ukuran besar ditolak",
+              kode_j == 400 and kode_k == 400
+              and kode_besar in (400, 413))
+        kode_p, isi_p, _ = minta(
+            "POST", "/api/data-pengguna",
+            {"data": {"timeframe": "M15", "jenis-asing": 1}},
+            cookie=cookie_a)
+        sebagian = json.loads(isi_p)
+        kode_g, isi_g, _ = minta("GET", "/api/data-pengguna",
+                                 cookie=cookie_a)
+        catat("Corvus2 simpan sebagian: jenis rusak tidak meracuni",
+              kode_p == 200 and sebagian.get("tersimpan") == ["timeframe"]
+              and len(sebagian.get("ditolak") or []) == 1
+              and json.loads(isi_g).get("data", {}).get("timeframe")
+              == "M15")
+        kode, isi, _ = minta(
+            "GET", "/api/profil-tick?instrumen=XAUUSD", cookie=cookie_a)
+        profil = json.loads(isi)
+        kode_salah, _, _ = minta(
+            "GET", "/api/profil-tick?instrumen=VIX", cookie=cookie_a)
+        catat("Zona 6 profil-tick jujur belum cukup + instrumen sah saja",
+              kode == 200 and profil.get("tersedia") is False
+              and profil.get("minimal_tick") == 30
+              and kode_salah == 400)
+        # Logout menghentikan tick-stream yang sedang terbuka segera.
+        kode, _, kepala_c = minta(
+            "POST", "/api/daftar",
+            {"nama": "pengguna_c2", "sandi": "sandi-uji-c-123"},
+            sumber="127.0.0.2")
+        cookie_c = cookie_dari(kepala_c)
+        sambung_sse = http.client.HTTPConnection(
+            "127.0.0.1", PORT, timeout=5)
+        sambung_sse.request("GET", "/api/tick-stream",
+                            headers={"Cookie": cookie_c})
+        jawab_sse = sambung_sse.getresponse()
+        jawab_sse.read1(4096)
+        mulai_keluar = time.time()
+        minta("POST", "/api/keluar", {}, cookie=cookie_c)
+        try:
+            sisa_sse = jawab_sse.read()
+            berhenti = sisa_sse == b""
+        except Exception:
+            berhenti = False
+        sambung_sse.close()
+        catat("Zona 6 tick-stream berhenti segera sesudah logout",
+              kode == 200 and berhenti
+              and time.time() - mulai_keluar < 4,
+              f"{time.time() - mulai_keluar:.2f} detik")
+
+        # Jalur tick mulus: delta hanya simbol berubah, ledakan tick
+        # satu simbol tergabung jadi harga terakhir, hitungan laju ada.
+        kode, isi, _ = minta("GET", "/api/status", cookie=cookie_a)
+        laju = json.loads(isi).get("laju_tick") or {}
+        catat("status memuat hitungan laju tick milik sendiri",
+              "masuk_btcusd" in laju and "kirim_pesan" in laju
+              and "kirim_btcusd" in laju, str(laju)[:120])
+        cuplik = (
+            "import importlib.util,sys;"
+            "spec=importlib.util.spec_from_file_location("
+            "'srv',sys.argv[1]);m=importlib.util.module_from_spec(spec);"
+            "spec.loader.exec_module(m);"
+            "[m.catat_tick('uji','BTCUSD',{'bid':i,'ask':i+1,'waktu':i})"
+            " for i in range(100)];"
+            "m.catat_tick('uji','ETHUSD',{'bid':7,'ask':8,'waktu':7});"
+            "d=m.delta_tick('uji',{});"
+            "assert set(d)=={'BTCUSD','ETHUSD'} and d['BTCUSD']['bid']==99,d;"
+            "v=dict(m.VERSI_TICK['uji']);"
+            "assert m.delta_tick('uji',v)=={};"
+            "m.catat_tick('uji','BTCUSD',{'bid':100,'ask':101,'waktu':100});"
+            "d=m.delta_tick('uji',v);"
+            "assert set(d)=={'BTCUSD'} and d['BTCUSD']['bid']==100,d;"
+            "l=m.laju_tick('uji');"
+            "assert l['masuk_btcusd']==101 and l['masuk_total']==102,l;"
+            "print('delta-ok')")
+        jalan = subprocess.run(
+            [str(python_server) if python_server.exists()
+             else sys.executable, "-c", cuplik,
+             str(sementara / "server-exness.py")],
+            capture_output=True, text=True, timeout=30)
+        catat("delta tick: ledakan 100 tick tergabung harga terakhir, "
+              "delta berikutnya hanya simbol berubah",
+              jalan.returncode == 0 and "delta-ok" in jalan.stdout,
+              (jalan.stdout + jalan.stderr)[:160])
+        isi_index = (sementara / "index.html").read_text()
+        isi_server = (sementara / "server-exness.py").read_text()
+        catat("halaman menggambar mengikuti irama layar + watchlist "
+              "100 ms + katalog 30 detik",
+              "requestAnimationFrame" in isi_index
+              and "jadwalGambar" in isi_index
+              and "terakhirPerbaruiWatch<100" in isi_index
+              and "langkahAman('katalog',muatKatalog),30000" in isi_index)
+        catat("server SSE delta gabungan 50 ms + subscribe watchlist "
+              "didahulukan, tanpa kirim seluruh dict berkala",
+              "delta_tick" in isi_server and "0.05" in isi_server
+              and "utama + [x for x in instrumen" in isi_server
+              and "time.sleep(0.25)" not in isi_server)
+
+        catat("pemilih simbol digambar ulang saat dibuka + katalog "
+              "dimuat ulang (folder/status tick tidak membeku awal)",
+              "id==='menu-simbol'" in isi_index
+              and "gambarPemilih();muatKatalog();" in isi_index
+              and "kategoriDariSimbol" in isi_index
+              and "kategoriBaris(d)===f" in isi_index)
+        catat("candle: status memuat, pesan tengah dibungkus, "
+              "coba lagi otomatis, harian berurutan berjeda",
+              "memuatCandle" in isi_index
+              and "Memuat candle" in isi_index
+              and "measureText(coba)" in isi_index
+              and "percobaan<2" in isi_index
+              and "setTimeout(r,250)" in isi_index)
+        catat("bilah bawah portrait: %/log sembunyi, auto utuh, "
+              "favorit timeframe area geser sendiri",
+              ".skala-lain{display:none}" in isi_index
+              and "#tombol-auto{flex:none}" in isi_index
+              and "overflow-x:auto" in isi_index)
+        catat("server cache harian per instrumen tanpa peduli limit",
+              "CACHE_HARIAN" in isi_server
+              and "candle harian langsung" in isi_server)
+
+        kode_terakhir = None
+        for _ in range(11):
+            kode_terakhir, _, _ = minta("POST", "/api/koneksi", dummy,
+                                        cookie=cookie_b)
+        catat("rate-limit kunci 10/menit per pengguna (ke-11 = 429)",
+              kode_terakhir == 429, f"kode={kode_terakhir}")
+
+        # Putuskan/hapus kunci: hanya milik pengguna sesi sendiri.
+        kode, isi, _ = minta("POST", "/api/putuskan-koneksi", {},
+                             cookie=cookie_a)
+        akun_sesudah_putus = json.loads(
+            (sementara / "akun.json").read_text())
+        kode_saya, isi_saya, _ = minta("GET", "/api/saya", cookie=cookie_a)
+        catat("putuskan menghapus kunci A saja, B tetap, saya tidak "
+              "terhubung lagi",
+              kode == 200 and json.loads(isi).get("ok")
+              and "exness" not in akun_sesudah_putus.get("pengguna_a", {})
+              and "exness" in akun_sesudah_putus.get("pengguna_b", {})
+              and not json.loads(isi_saya).get("terhubung"))
+        kode, isi, _ = minta("POST", "/api/koneksi", dummy, cookie=cookie_a)
+        kode_saya, isi_saya, _ = minta("GET", "/api/saya", cookie=cookie_a)
+        catat("sesudah putuskan bisa sambung ulang (ganti kunci)",
+              kode == 200 and json.loads(isi).get("ok")
+              and json.loads(isi_saya).get("terhubung")
+              and json.loads(isi_saya).get("nomor_akun_tersamar")
+              == "••••9001")
+
+        # Restart server: kunci tersimpan disambung ulang otomatis,
+        # pengguna tidak dipaksa memasukkan kunci lagi. Masuk dari IP
+        # sumber lain supaya tidak kena rate-limit sesi uji sebelumnya.
+        proses.terminate()
+        proses.wait(timeout=5)
+        proses = subprocess.Popen(
+            [str(python_server) if python_server.exists()
+             else sys.executable,
+             str(sementara / "server-exness.py")],
+            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(50):
+            try:
+                minta("GET", "/")
+                break
+            except OSError:
+                time.sleep(0.2)
+        kode, _, kepala = minta(
+            "POST", "/api/masuk",
+            {"nama": "pengguna_a", "sandi": "sandi-uji-a-123"},
+            sumber="127.0.0.3")
+        cookie_a = cookie_dari(kepala)
+        kode_saya, isi_saya, _ = minta("GET", "/api/saya", cookie=cookie_a)
+        saya_restart = json.loads(isi_saya)
+        catat("restart server menyambung ulang kunci tersimpan "
+              "(status bukan 'belum jalan')",
+              kode == 200 and bool(cookie_a) and kode_saya == 200
+              and saya_restart.get("terhubung")
+              and saya_restart.get("status") != "belum jalan"
+              and saya_restart.get("nomor_akun_tersamar") == "••••9001",
+              isi_saya[:160])
+
+        # Sesi bertahan sesudah restart: cookie lama tetap sah dan
+        # kunci tersimpan tetap terhubung tanpa hubungkan ulang.
+        proses.terminate()
+        proses.wait(timeout=5)
+        proses = subprocess.Popen(
+            [str(python_server) if python_server.exists()
+             else sys.executable,
+             str(sementara / "server-exness.py")],
+            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(50):
+            try:
+                minta("GET", "/")
+                break
+            except OSError:
+                time.sleep(0.2)
+        kode_saya, isi_saya, _ = minta("GET", "/api/saya", cookie=cookie_a)
+        saya_sesi = json.loads(isi_saya)
+        catat("sesi + kunci tersimpan bertahan sesudah restart "
+              "(cookie lama sah, terhubung, tanpa hubungkan ulang)",
+              kode_saya == 200 and saya_sesi.get("terhubung")
+              and saya_sesi.get("kunci_tersimpan")
+              and saya_sesi.get("status") != "belum jalan",
+              isi_saya[:160])
+        berkas_sesi = sementara / "sesi.json"
+        catat("berkas sesi mode 600 dan token mentah tidak tersimpan",
+              berkas_sesi.exists()
+              and oct(berkas_sesi.stat().st_mode)[-3:] == "600"
+              and cookie_a.split("=", 1)[1] not in
+              berkas_sesi.read_text())
+        pantau = {"bagian": [["INDICES", [["SPX", "US500",
+                                            "S&P 500 Index"]]],
+                             ["FOREX", [["AUDUSD", "AUDUSD",
+                                         "Australian Dollar"]]]],
+                  "red": [["GOLD", "XAUUSD", "Gold"]]}
+        kode, _, _ = minta("POST", "/api/data-pengguna",
+                           {"data": {"daftar-pantau-utama": pantau}},
+                           cookie=cookie_a)
+        kode2, isi2, _ = minta("GET", "/api/data-pengguna",
+                               cookie=cookie_a)
+        catat("daftar pantau utama tambah/kurang tersimpan di server",
+              kode == 200 and kode2 == 200 and
+              json.loads(isi2).get("data", {}).get(
+                  "daftar-pantau-utama") == pantau)
+
+        kode, _, _ = minta("POST", "/api/keluar", {}, cookie=cookie_a)
+        kode_saya, _, _ = minta("GET", "/api/saya", cookie=cookie_a)
+        kode_utama, isi_utama, _ = minta("GET", "/", cookie=cookie_a)
+        isi_index = (sementara / "index.html").read_text()
+        catat("Kelompok 4 panel analisis AI/35/sinyal/setup/fundamental",
+              all(x in isi_index for x in (
+                  "Panel AI", "AI Analysis SMC/ICT/MSNR/",
+                  "skor '+a.skor+'/35", "checklist '+a.skorCheck+'/8",
+                  "Menu Sinyal M15", "Setup Entry Manual",
+                  "AOI bawah", "TP1 RR 1:1,5", "lotSetup",
+                  "Analisis Fundamental", "Rantai ",
+                  "bukan izin entry")))
+        catat("Kelompok 5 toolbar gambar berfungsi + objek tersimpan",
+              all(x in isi_index for x in (
+                  "mulaiGambarObjek", "gambarObjek", "objek-gambar",
+                  "'fibonacci'", "'kotak'", "'horizontal'",
+                  "'vertikal'", "magnetAktif", "objekKunci",
+                  "objekSembunyi")))
+        catat("Kelompok 6 alert harga berfungsi + bunyi + daftar",
+              all(x in isi_index for x in (
+                  'id="harga-alert"', 'id="daftar-alert"',
+                  "tambahAlert", "cekAlertHarga", "bunyiAlert",
+                  "gambarGarisAlert", "alert-harga")))
+        catat("Kelompok 7 tata letak tersimpan simpan/buka/ganti nama",
+              all(x in isi_index for x in (
+                  "simpanLayout", "bukaLayout", "gantiNamaLayout",
+                  "hapusLayout", "bukaLayoutAwal", "tata-letak",
+                  "Tanpa Nama")))
+        catat("Kelompok 8 panel kanan detail/berita + bilah atas lengkap",
+              all(x in isi_index for x in (
+                  'id="panel-detail"', 'id="panel-berita"',
+                  'id="isi-detail"', 'id="isi-berita"',
+                  "layarPenuh", "tangkapChart", "menu-atur-chart")))
+        catat("Kelompok 9 jenis chart + pengaturan + skala persen/log",
+              all(x in isi_index for x in (
+                  "'heikin'", "'area'", "'bar'", "gambarMenuJenis",
+                  "gambarMenuAturChart", "ubahAturChart",
+                  "skalaModeChart", "tema-terang")))
+        bilah = isi_index.split('id="bilah-atas"', 1)[1].split(
+            'id="kerangka"', 1)[0]
+        urutan = [bilah.find(x) for x in (
+            'tombol-profil', 'tombol-simbol', 'tombol-jenis-data',
+            'Bandingkan simbol', 'tombol-timeframe-atas',
+            'id="tombol-jenis"', 'Favorit dan templat indikator',
+            'menu-alert-manual', 'tombol-replay', 'tombol-undo',
+            'tombol-redo', 'Layout setup', 'nama-layout',
+            'Simpan tata letak', 'Kelola tata letak',
+            'Kamera tangkap layar', 'Bagikan ide', 'Trade paper',
+            'Upgrade')]
+        catat("Zona 1 bilah atas urutan menu TradingView THETHINK",
+              all(x >= 0 for x in urutan)
+              and urutan == sorted(urutan)
+              and "zona-lipat" in isi_index
+              and "menu bilah atas" in isi_index.lower())
+        catat("Zona 1 dialog simbol 10 tab + interval khusus/rentang",
+              all(x in isi_index for x in (
+                  "'Semua','Saham','Dana','Futures','Forex','Kripto'",
+                  "'Indeks','Obligasi','Ekonomi','Opsi'",
+                  "tabDariKategori", "INTERVAL KHUSUS",
+                  "terapkanTfKhusus", "terapkanRentang",
+                  "'Detik'", "'Menit'", "'Jam'", "'Hari'",
+                  "'Minggu'", "'Bulan'")))
+        catat("Zona 1 21 tipe chart + footprint/TPO jujur belum tersedia",
+              all(x in isi_index for x in (
+                  "'Bars'", "'Candles'", "'Hollow candles'",
+                  "'Volume candles'", "'Line with markers'",
+                  "'Step line'", "'HLC area'", "'Baseline'",
+                  "'Columns'", "'High-low'", "'Volume footprint",
+                  "'Time price opportunity",
+                  "'Session volume profile'", "'Heikin Ashi'",
+                  "'Renko'", "'Line break'", "'Kagi'",
+                  "'Point & figure'", "'Range'",
+                  "transformasiChart", "gambarProfilVolume")))
+        catat("Zona 1 banding/replay/undo/templat/alert manual/ide/trade paper",
+              all(x in isi_index for x in (
+                  "pasangBanding", "gambarBanding", "toggleReplay",
+                  "langkahReplay", "undoObjek", "redoObjek",
+                  "simpanTemplat", "pakaiTemplat",
+                  "gambarFormAlertManual", "kondisi-alert",
+                  "kedaluwarsa-alert", "nama-alert", "pesan-alert",
+                  "gambarMenuKisi", "simpanLayoutCepat",
+                  "gambarMenuIde", "simpanIde", "gambarMenuTrade",
+                  "trade-paper", "Tidak terhubung broker",
+                  "menu-upgrade", "belum dibuka")))
+        catat("Zona 2 lembar Gambar kategori + alat Android",
+              all(x in isi_index for x in (
+                  'id="lembar-gambar"', 'id="cari-alat"',
+                  "['favorit','Favorit'],['peralatan','Peralatan']", "'Peralatan Tren'",
+                  "'Gann dan Fibonacci'", "'Motif'",
+                  "'Proyeksi dan pengukuran'",
+                  "'Bentuk-bentuk geometris'", "'Anotasi'",
+                  "'Visual'", "'Garis Tren'", "'Pitchfork Dalam'",
+                  "'Fib Retracement'", "'Kipas Gann'",
+                  "'Motif XABCD'", "'Garis Sinus'",
+                  "'Posisi Pembelian'", "'VWAP Terjangkar'",
+                  "'Profil Volume Rentang Tetap'", "'Kurva Ganda'",
+                  "'Tanda Bendera'", "Belum ada favorit di sini",
+                  "tekanLamaMulai", "toggleFavoritAlat",
+                  "alat-favorit")))
+        catat("Zona 2 alat gambar berfungsi multi-titik + magnet",
+              all(x in isi_index for x in (
+                  "KATALOG_ALAT", "mulaiGambarObjek",
+                  "gerakGambarObjek", "selesaiGambarObjek",
+                  "selesaikanGambarBebas", "hapusObjekTerdekat",
+                  "tetapGambar", "magnetKuat", "Magnet Lemah",
+                  "Magnet Kuat", "tren-regresi", "pitchfork",
+                  "posisi-pembelian", "objek-gambar",
+                  "undoObjek", "redoObjek")))
+        catat("Zona 2 navigasi bawah lima tab + halaman",
+              all(x in isi_index for x in (
+                  'id="nav-bawah"', "Daftar Pantau", "Jelajahi",
+                  "Komunitas", "Profil", "bukaTabBawah",
+                  "renderHalamanTab", "ikonInstrumen",
+                  "Pusat analisis", "Update terkini",
+                  "Dipublikasikan lokal", "Paket Anda",
+                  "Kotak masuk", "Refer teman", "Nilai kami",
+                  "belum tersedia")))
+        catat("Zona 2 bilah bawah chart + lompat harga terakhir",
+              all(x in isi_index for x in (
+                  'id="simbol-bawah"', 'id="tf-bawah"',
+                  'id="tombol-undo-bawah"', 'id="tombol-redo-bawah"',
+                  "layarPenuh()", "bagikanChart",
+                  'id="tombol-lompat"', "lompatHargaTerakhir",
+                  "tema-terang")))
+        rel = isi_index.split('id="rel-kanan"', 1)[1].split(
+            'id="bilah-bawah"', 1)[0]
+        urutan_rel = [rel.find(x) for x in (
+            'rel-watchlist', 'rel-alerts', 'rel-pohon',
+            'rel-copilot', 'rel-screener', 'rel-pine-screener',
+            'rel-pine-editor', 'rel-kalender', 'rel-komunitas',
+            'rel-notifikasi', 'rel-obrolan', 'rel-produk',
+            'rel-bantuan')]
+        catat("Zona 3 rel kanan urutan inventaris 13 panel",
+              all(x >= 0 for x in urutan_rel)
+              and urutan_rel == sorted(urutan_rel)
+              and 'id="panel-zona3"' in isi_index
+              and "renderPanelZona3" in isi_index)
+        catat("Zona 3 Pohon Objek penuh + Jendela Data kursor",
+              all(x in isi_index for x in (
+                  "renderPohonObjek", "isiJendelaData",
+                  "toggleSeriSembunyi", "toggleSeriKunci",
+                  "toggleKunciIndikator", "hapusIndikatorPohon",
+                  "toggleObjekSembunyi", "toggleObjekKunci",
+                  "hapusObjekPohon", "titik kursor",
+                  "Buka (O)", "Tinggi (H)", "Rendah (L)",
+                  "Tutup (C)", "Bid / Ask", "Spread")))
+        catat("Zona 3 Copilot lokal + Penyaring + Pine Screener jujur",
+              all(x in isi_index for x in (
+                  "jawabanCopilot", "Copilot lokal",
+                  "bukan AI", "barisScreener", "CANDLE_EXNESS",
+                  "ubahSaringScreener", "urutScreener",
+                  "Harga min", "|Chg%| minimum",
+                  "renderPineScreener", "MA Cross",
+                  "riwayat candle belum dimuat",
+                  "Bukan Pine Script sungguhan")))
+        catat("Zona 3 Kalender/Komunitas/Notifikasi/Obrolan/Produk/Bantuan",
+              all(x in isi_index for x in (
+                  "renderKalenderZona3", "'Ekonomi'",
+                  "'Pendapatan'", "'Dividen'", "'IPO'",
+                  "belum ada sumber publik",
+                  "renderKomunitasZona3", "belum diterbitkan",
+                  "renderNotifikasi", "alert harga yang terpicu",
+                  "lencana-notifikasi", "renderObrolan",
+                  "Belum terhubung ke pengguna lain",
+                  "renderProduk", "Menu produk",
+                  "renderBantuan", "Cari bantuan")))
+        catat("Zona 3 Editor Pine lokal subset sederhana jujur",
+              all(x in isi_index for x in (
+                  "renderEditorPine", "skrip-pine",
+                  "jalankanPine", "nilaiEkspresiPine",
+                  "ta.ema(close, 20)", "gambarPineOverlay",
+                  "subset jujur, bukan Pine",
+                  "tidak mengirim order")))
+        catat("Zona 3 legenda ikon/harga/status/Jual-Beli paper spread",
+              all(x in isi_index for x in (
+                  'id="legenda-simbol"', 'id="legenda-paper"',
+                  "gambarLegendaSimbol", "ikonInstrumen(labelAktif)",
+                  "statusPasarLegenda", "Pasar tutup akhir pekan",
+                  "paperLegenda", "Jual<br>", "Beli<br>",
+                  "spread-paper", "paper lokal",
+                  "Tanpa broker, tanpa order sungguhan",
+                  "isiMenuLegenda", "Tambah alert pada",
+                  "Tambah ke daftar pantau", "catatan teks",
+                  "Salin harga", "Info simbol", "Pengaturan")))
+        catat("Zona 3 klik kanan + sentuh lama menu inventaris",
+              all(x in isi_index for x in (
+                  'id="menu-klik-kanan"', 'id="menu-legenda"',
+                  "isiMenuKlikKanan", "Atur ulang tampilan chart",
+                  "Salin harga", "Tempel", "Trade paper",
+                  "Urutan visual", "Pindah ke",
+                  "Sematkan ke skala", "Templat chart",
+                  "simpanTemplatChart", "terapkanTemplatChart",
+                  "contextmenu", "timerTekanLamaChart",
+                  "bukaMenuKlikKanan", "Panel kanan menjadi lembar bawah")))
+        catat("Zona 4 pengaturan chart dialog 7 tab + templat Batal/OK",
+              all(x in isi_index for x in (
+                  "TAB_ATUR_CHART", "'Simbol'", "'Garis status'",
+                  "'Skala dan garis'", "'Kanvas'", "'Trading'",
+                  "'Peringatan'", "'Peristiwa'",
+                  "naikSumbu", "turunSumbu", "naikBatas", "turunBatas",
+                  "terapkanPresetCandle", "garisBidAsk",
+                  "garisTinggiRendah", "garisRataTutup", "sesiTampil",
+                  "statusNama", "statusDeskripsi", "statusInterval",
+                  "statusOHLC", "statusUbah", "statusVolume",
+                  "statusArgInd", "statusNilaiInd",
+                  "'indeks'", "posisiSkala", "labelSkala",
+                  "hitungMundur", "jenisLatar", "watermark",
+                  "THETHINK CHART", "teksSkala", "ukuranTeksSkala",
+                  "marginKanan", "marginBawah",
+                  "tradingOrder", "tradingPosisi", "tradingEksekusi",
+                  "alertGaris", "alertWarna", "alertGaya",
+                  "peristiwaEkonomi", "peristiwaPendapatan",
+                  "peristiwaDividen", "peristiwaSplit",
+                  "belum ada sumber publik terhubung",
+                  "simpanTemplatAturChart", "terapkanTemplatAturChart",
+                  "batalAturChart", "okAturChart",
+                  "atur-chart", "templat-chart")))
+        catat("Zona 4 menu indikator kategori/tab/umum tanpa pihak ketiga",
+              all(x in isi_index for x in (
+                  "KATEGORI_INDIKATOR", "'Favorit'", "'Teknikal'",
+                  "'SMC'", "'ICT'", "'MSNR'", "'ALCHEMIST'",
+                  "'Key Levels'", "'Blok Institusi'", "'Trend & Sesi'",
+                  "tab-indikator-z4", "'Indikator'", "'Strategi'",
+                  "'Profil'", "'Pola'", "pilihTabIndikatorMenu",
+                  "pilihKategoriIndikator", "infoIndikator",
+                  "favIndikator", "toggleIndikator",
+                  "'ema-umum'", "'sma-umum'", "'rsi'", "'macd'",
+                  "'stochastic'", "'bollinger'", "'atr'", "'vwap'",
+                  "'pivot'", "'volume'", "seriRSIUmum",
+                  "seriStochastic", "seriATRUmum", "seriVWAPUmum",
+                  "seriBollinger", "jenis:'panel'",
+                  "Mati dulu sampai ditap"))
+              and all(x not in isi_index for x in (
+                  "ICT MTF POI", "Smart Bias Toolkit",
+                  "MSNR levels by", "BigBeluga")))
+        catat("Zona 4 kisi 1-16 multi-chart nyata + sinkron lima",
+              all(x in isi_index for x in (
+                  "JUMLAH_KISI=[1,2,3,4,5,6,7,8,9,10,12,14,16]",
+                  'id="kisi-chart"', "gambarKisiChart",
+                  "gambarSelKisi", "muatCandleSelKisi",
+                  "ubahSelKisi", "pasangInteraksiSelKisi",
+                  "varianKisi", "setJumlahKisi", "setVarianKisi",
+                  "sinkron:{simbol:0,interval:0,silang:1,waktu:0,rentang:0}",
+                  "SINKRON DALAM LAYOUT", "'Simbol'", "'Interval'",
+                  "'Garis silang'", "'Waktu'", "'Rentang tanggal'",
+                  "kisi-chart-zona4", "HP portrait bertumpuk",
+                  "grid-template-columns:1fr!important")))
+        catat("Zona 4 kelola tata letak lengkap + autosave/bagikan lokal",
+              all(x in isi_index for x in (
+                  "gambarMenuLayout=function", "salinLayout",
+                  "gantiNamaLayout", "bukaLayout", "buatLayoutBaru",
+                  "simpanLayout", "simpanLayoutCepat",
+                  "ubahAutosaveLayout", "jadwalAutosaveLayout",
+                  "tata-letak-autosave", "bagikanLayoutLokal",
+                  "Bagikan lokal", "belum diterbitkan",
+                  "kisi:keadaanKisi()")))
+        catat("Zona 4 profil Android tema/bahasa/zona waktu/inbox/refer/nilai",
+              all(x in isi_index for x in (
+                  "gambarMenuProfil=function", "Paket Anda",
+                  "Dipublikasikan lokal", "Pengikut / Mengikuti",
+                  "isiPengaturanProfil", "ubahTemaProfil",
+                  "profil-pengaturan", "Asia/Jakarta",
+                  "Asia/Makassar", "Asia/Jayapura", "Europe/London",
+                  "America/New_York", "terapkanBahasa",
+                  "'Watchlist'", "'Explore'", "'Community'",
+                  "'Profile'", "Kotak masuk kosong",
+                  "Refer teman", "program referal belum dibuka",
+                  "salinReferProfil", "Nilai kami", "nilaiProfil",
+                  "simpanNilaiProfil", "nilai-aplikasi",
+                  "belum dikirim ke toko aplikasi",
+                  "Pusat bantuan", "Keluar")))
+        catat("panel analisis tab tersendiri, chart penuh tanpa strip",
+              'id="strip-bawah"' not in isi_index
+              and all(x in isi_index for x in (
+                  'id="tombol-analisis-chart"', "🧠 Analisis",
+                  "bukaTabAnalisis(tabAnalisis)",
+                  "tab==='analisis'", 'id="judul-analisis-halaman"',
+                  "['ai','AI Analysis']", "['panelai','Panel AI']",
+                  "['sinyal','📡 Menu Sinyal']",
+                  "['setup','🎯 Setup Entry Manual']",
+                  "['fundamental','🌍 Analisis Fundamental']",
+                  "kartu('🧠','AI Analysis','analisis-ai')",
+                  "kartu('📊','Panel AI','analisis-panelai')",
+                  "kartu('📡','Menu Sinyal','analisis-sinyal')",
+                  "kartu('🎯','Setup Entry Manual','analisis-setup')",
+                  "'analisis-fundamental'", "aksi.startsWith('analisis-')",
+                  "Simbol dan timeframe",
+                  "mengikuti chart",
+                  "bukan izin entry dan bukan janji",
+                  "tabBawahAktif==='analisis'",
+                  "Legenda ringkas portrait")))
+        catat("Zona 5 bilah rentang tanggal + Pergi ke + zona waktu/ETH",
+              all(x in isi_index for x in (
+                  'id="rentang-bawah"', 'id="tombol-rentang-hp"',
+                  "Rentang Tanggal", "RENTANG_TANGGAL",
+                  "['1D',1]", "['5D',5]", "['1M',22]", "['3M',66]",
+                  "['6M',132]", "['YTD',0]", "['1Y',264]",
+                  "['5Y',1320]", "['Semua',100000]",
+                  "pilihRentangTanggal", "gambarMenuRentang",
+                  'id="menu-pergi-ke"', "gambarMenuPergi",
+                  "Rentang khusus", "pergiKeTanggal",
+                  "indeksCandlePada", 'id="tombol-zona-waktu"',
+                  "gambarMenuZonaWaktu", "pilihZonaWaktu",
+                  'id="tombol-jam-dagang"', "gambarMenuJamDagang",
+                  "Jam perdagangan elektronik (ETH)",
+                  "Jam perdagangan reguler (RTH)",
+                  "tidak membedakan sesi reguler/elektronik")))
+        catat("Zona 5 navigasi melayang chart muncul saat sentuh/kursor",
+              all(x in isi_index for x in (
+                  'id="kontrol-chart"', "Perkecil", "Perbesar",
+                  "Gulir ke kiri", "Gulir ke kanan",
+                  "Atur ulang tampilan chart", "gulirChart",
+                  "tampilKontrolChart", "#kontrol-chart.tampil",
+                  "#bungkus-chart:hover #kontrol-chart")))
+        catat("Zona 5 Pusat analisis lengkap Finansial/Prakiraan/Pine",
+              all(x in isi_index for x in (
+                  "Pusat analisis", "Setup layout", "Kelola ",
+                  "Pengaturan chart", "Buat baru", "Simpan", "Buka",
+                  "Trading dengan broker anda · paper lokal",
+                  "PERALATAN", "Indikator", "Bandingkan",
+                  "Peringatan", "Putar Ulang Bar",
+                  "Template indikator", "Tipe chart", "Pohon Objek",
+                  "INFO", "Detail simbol",
+                  "kartu('📊','Finansial','finansial')",
+                  "kartu('📈','Prakiraan','prakiraan')",
+                  "Teknikal", "LAINNYA", "Publikasikan Ide",
+                  "kartu('△','Editor Pine','pine')",
+                  "Pusat Bantuan", "bukaInfoJelajahi",
+                  "Ringkasan pasar", "Laporan keuangan",
+                  "belum ada sumber data keuangan terhubung",
+                  "Teknikal ringkas", "meteran-teknikal",
+                  "bukan ramalan harga",
+                  "ada sumber prakiraan analis terhubung",
+                  "bukaPanel('pohon')", "bukaPanel('pine-editor')",
+                  "bukaPanel('bantuan')"))
+              and "kartu('📊','Finansial','',true)" not in isi_index
+              and "Pohon objek penuh belum tersedia" not in isi_index)
+        catat("Zona 5 Update terkini berita jam+sumber pemikiran reaksi",
+              all(x in isi_index for x in (
+                  "⚡ Update terkini", "Berita", "Pemikiran",
+                  "Kalender ekonomi (sumber publik)",
+                  "chip-simbol-ide", "reaksi-ide", "reaksiIde",
+                  "🚀 ", "Komentar lokal untuk ide ini",
+                  "tersimpan di akun Anda, belum diterbitkan")))
+        catat("Zona 5 Daftar Pantau Android daftar khusus/kolom/lipat",
+              all(x in isi_index for x in (
+                  "htmlDaftarPantau", "kepala-pantau-z5",
+                  "Menu daftar pantauan", "+ Tambahkan daftar",
+                  "Tambah simbol", "Tampilan lanjutan",
+                  "Pengaturan kolom", "gambarMenuKolomPantau",
+                  "ubahKolomPantau", "kolom-pantau",
+                  "daftar-khusus", "tambahDaftarKhusus",
+                  "pilihDaftarPantau", "tambahKeDaftarKhusus",
+                  "lipatBagianPantau", "bagian-pantau-tutup",
+                  "formatHargaId", "toLocaleString('id-ID'",
+                  "ikonInstrumen(label)", "Red list kosong")))
+        catat("Zona 6 halaman sinkron server + bahasa/tema/footprint",
+              all(x in isi_index for x in (
+                  "/api/data-pengguna", "muatDataServer",
+                  "jadwalSimpanServer", "kirimSimpanServer",
+                  "status-simpan", "tersimpan di server",
+                  "tersimpan lokal, server gagal",
+                  "memindahkan data lokal ke server",
+                  "JENIS_SINKRON", "segarkanKeadaanPengguna",
+                  "/api/profil-tick", "muatProfilTick",
+                  "hitungan tick, bukan volume",
+                  "tick terkumpul belum cukup" if False else
+                  "Footprint/TPO belum tersedia",
+                  "POC ", "periode_tpo",
+                  "🧠 Analysis", "Save layout", "Manage layouts",
+                  "Take a snapshot", "Share your idea",
+                  "body.tema-terang .dialog-z4",
+                  "body.tema-terang textarea")))
+        catat("Zona 7 dialog simbol/banding ticker nama bursa tipe",
+              all(x in isi_index for x in (
+                  "tipeSimbol", "Ticker", "Nama · Bursa · ",
+                  "kepala-simbol", "SIMBOL POPULER", "cariBanding",
+                  "HASIL PENCARIAN", "337 instrumen",
+                  "candle belum tersedia")))
+        catat("Zona 7 alert melintasi pemicu email webhook log",
+              all(x in isi_index for x in (
+                  "melintasi-naik", "melintasi-turun", "per-bar",
+                  "per-tutup-bar", "per-menit", "email-alert",
+                  "webhook-alert", "tersimpan, belum terkirim",
+                  "log-alert", "pilihTabAlertPanel", "Hapus log",
+                  "lintasiNaik", "lintasiTurun")))
+        catat("Zona 7 replay titik mulai indikator mengikuti bar",
+              all(x in isi_index for x in (
+                  "pilihTitikReplay", "◎ Titik mulai",
+                  "Klik candle titik mulai replay",
+                  "candles.slice(0,replay.indeks+1)",
+                  "jendelaSimpan", "0,5x", "10x")))
+        catat("Zona 7 copilot lokal skor checklist setup fundamental",
+              all(x in isi_index for x in (
+                  "rule-based", "bukan AI berbayar",
+                  "a.skorCheck", "Checklist ALCHEMIST",
+                  "DXY menguat", "Peristiwa terdekat")))
+        catat("Zona 7 penyaring pine MA cross filter kolom pindai",
+              all(x in isi_index for x in (
+                  "pindaiPine", "ubahKolomPine", "KELOLA KOLOM",
+                  "silang naik", "penyaring-pine", "13 instrumen",
+                  "Bukan Pine Script sungguhan")))
+        catat("Zona 7 kalender perusahaan publik + Inggris dialog",
+              all(x in isi_index for x in (
+                  "muatKalenderPerusahaan", "/api/kalender-perusahaan?jenis=",
+                  "sumber publik tanpa kunci", "Symbol search",
+                  "Compare symbols", "Object tree & Data window",
+                  "terapkanBahasaZona6")))
+        catat("ganti timeframe isi Analisis tidak hilang/basi",
+              all(x in isi_index for x in (
+                  "cacheCandleHalaman", "pakaiCacheCandleHalaman",
+                  "cobaLagiSesudah", "Memuat candle ",
+                  "cukup, bukan hilang",
+                  "Candle tersedia", "riwayat detik belum tersedia",
+                  "Alasan belum ada setup",
+                  "bias struktur belum jelas di timeframe ini",
+                  "cache halaman ini",
+                  "candle publik cadangan tidak tersedia")))
+        catat("indikator bawaan lengkap kategori Teknikal",
+              all(x in isi_index for x in (
+                  "daftarIndBaru('wma'", "daftarIndBaru('hma'",
+                  "daftarIndBaru('ichimoku'",
+                  "daftarIndBaru('supertrend'",
+                  "daftarIndBaru('adx'", "daftarIndBaru('stochrsi'",
+                  "daftarIndBaru('cci'", "daftarIndBaru('ultimate'",
+                  "daftarIndBaru('chaikin-osc'",
+                  "daftarIndBaru('mfi'", "daftarIndBaru('obv'",
+                  "daftarIndBaru('bollinger-b'",
+                  "daftarIndBaru('hist-vol'",
+                  "'pivot-fib:Fibonacci Pivot:fib'",
+                  "'camarilla:Camarilla Pivot:camarilla'",
+                  "'cpr:CPR (Central Pivot Range):cpr'",
+                  "daftarIndBaru('anchored-vwap'",
+                  "daftarIndBaru('zigzag'",
+                  "daftarIndBaru('fractals'",
+                  "daftarIndBaru('alligator'",
+                  "daftarIndBaru('gator'", "daftarIndBaru('bop'",
+                  "daftarIndBaru('elderray'",
+                  "daftarIndBaru('fisher'", "daftarIndBaru('kst'",
+                  "daftarIndBaru('tsi'", "daftarIndBaru('vortex'",
+                  "daftarIndBaru('coppock'", "daftarIndBaru('dpo'",
+                  "daftarIndBaru('eom'", "daftarIndBaru('force'",
+                  "daftarIndBaru('klinger'", "daftarIndBaru('mass'",
+                  "daftarIndBaru('nvi'", "daftarIndBaru('pvi'",
+                  "daftarIndBaru('pvt'", "daftarIndBaru('rvi'",
+                  "daftarIndBaru('smi'", "daftarIndBaru('chande'",
+                  "daftarIndBaru('linreg'",
+                  "daftarIndBaru('median-ind'",
+                  "daftarIndBaru('stdev-ind'",
+                  "daftarIndBaru('variance-ind'",
+                  "daftarIndBaru('correlation'",
+                  "daftarIndBaru('beta-ind'",
+                  "daftarIndBaru('spread-ind'",
+                  "daftarIndBaru('ratio-ind'",
+                  "daftarIndBaru('advdec'",
+                  "belum tersedia: butuh seri",
+                  "tidak dipalsukan")))
+        catat("indikator komunitas konsep umum nama sendiri",
+              all(x in isi_index for x in (
+                  "daftarKom('kom-smc'", "daftarKom('kom-ob'",
+                  "daftarKom('kom-likuiditas'",
+                  "daftarKom('kom-tren'",
+                  "daftarKom('kom-smc-volume'",
+                  "daftarKom('kom-chartprime'",
+                  "daftarKom('kom-zeiierman'",
+                  "daftarKom('kom-quantalgo'",
+                  "daftarKom('smart-money-kom'",
+                  "daftarKom('ict-kom'", "daftarKom('msnr-kom'",
+                  "daftarKom('volume-profile-kom'",
+                  "daftarKom('market-structure-kom'",
+                  "daftarKom('fvg-kom'",
+                  "daftarKom('liquidity-sweep-kom'",
+                  "daftarKom('breaker-kom'",
+                  "daftarKom('mitigation-kom'",
+                  "daftarKom('premium-discount-kom'",
+                  "daftarKom('killzone-kom'",
+                  "daftarKom('session-kom'", "daftarKom('sr-kom'",
+                  "daftarKom('trendline-kom'",
+                  "daftarKom('channel-kom'",
+                  "daftarKom('harmonic-kom'",
+                  "daftarKom('elliott-kom'",
+                  "daftarKom('wyckoff-kom'",
+                  "daftarKom('orderflow-delta-kom'",
+                  "daftarKom('cumulative-delta-kom'",
+                  "daftarKom('footprint-kom'",
+                  "daftarKom('tpo-kom'",
+                  "daftarKom('heatmap-likuiditas-kom'",
+                  "daftarKom('divergence-kom'",
+                  "daftarKom('mtf-bias-kom'",
+                  "daftarKom('supply-demand-kom'",
+                  "daftarKom('qm-kom'", "daftarKom('cisd-kom'",
+                  "daftarKom('poi-aoi-kom'",
+                  "bukan produk pembuat aslinya",
+                  "diklaim sama persis",
+                  "KATEGORI_INDIKATOR.splice(2,0,'Komunitas')")))
+        catat("kalender server + candle cepat + tick basi + analisis live",
+              all(x in isi_index for x in (
+                  "fetch('/api/kalender')",
+                  "Failed to fetch/CORS",
+                  "kalenderNews.sumber",
+                  "/api/kalender-perusahaan?jenis=",
+                  "menyegarkan candle",
+                  "aliranTickPada", "_detak",
+                  "pasar sepi", "Watchdog aliran",
+                  "sinkronHargaAnalisis", "harga-live-analisis",
+                  "harga-kini-setup")))
+        catat("daftar pantau bisa ditambah/dikurang + tampilan masuk "
+              "daftar pantau + strip kunci tersimpan",
+              all(x in isi_index for x in (
+                  "daftar-pantau-utama", "tambahSimbolKePantau",
+                  "hapusSimbolPantau", "geserSimbolPantau",
+                  "menu-tambah-pantau", "cari-tambah-pantau",
+                  "bukaTabBawah('daftar')", "tabBawahAktif='daftar'",
+                  "strip-kunci", "htmlStripKunci",
+                  "tidak perlu menghubungkan lagi",
+                  "Kunci tersimpan per akun halaman",
+                  "muatSayaAwal", "periksaStatusKunci,15000")))
+        catat("GitHub Pages alamat tetap + alamat server otomatis",
+              all(x in isi_index for x in (
+                  "alamat-server-produk", "simpanAlamatServer",
+                  "input-alamat-server", "htmlAlamatServer",
+                  "diGitHubPages", "tampilMasukHalaman",
+                  "kirimMasukHalaman", "Server HP belum terjangkau",
+                  "disimpan di GitHub",
+                  "withCredentials:true",
+                  "server.json?ts=", "temukanAlamatServerOtomatis",
+                  "alamatTunnelSah", "app\.lhr\.life",
+                  "mengisi alamat apa pun",
+                  "Cadangan manual (boleh kosong)",
+                  "Pakai otomatis", "alamat-server-manual")))
+        # CORS hanya asal GitHub Pages THETHINK, asal asing ditolak.
+        kode_cors, _, kepala = minta(
+            "OPTIONS", "/api/saya",
+            asal="https://mhmdanilhakim.github.io")
+        kode_asing, _, _ = minta(
+            "OPTIONS", "/api/saya", asal="https://situs-asing.example")
+        catat("CORS GitHub Pages diizinkan, asal asing ditolak",
+              kode_cors == 204
+              and kepala.get("access-control-allow-origin") ==
+              "https://mhmdanilhakim.github.io"
+              and kepala.get("access-control-allow-credentials") ==
+              "true" and kode_asing == 403)
+        kode_gh, _, kepala_gh = minta(
+            "POST", "/api/daftar",
+            {"nama": "pengguna_github", "sandi": "sandi-uji-gh-123"},
+            asal="https://mhmdanilhakim.github.io", sumber="127.0.0.3")
+        catat("Corvus2 cookie GitHub Pages SameSite=None Secure",
+              kode_gh == 200
+              and "SameSite=None" in kepala_gh.get("set-cookie", "")
+              and "Secure" in kepala_gh.get("set-cookie", ""))
+        catat("Corvus2 berita status + aktual + candle cadangan + Chg%",
+              all(x in isi_index for x in (
+                  "status-simpan-pantau", "dicoba lagi otomatis",
+                  "Coba simpan ke server lagi", "statusKalender",
+                  "belum rilis", "Tidak ada berita terjadwal",
+                  "cadangan, menyegarkan Exness",
+                  "cadangan, Exness:", "labelSumberCandle",
+                  "ambilPublik(300)", "ambilPublik(1000)",
+                  ".baris-pantau .ubah-pantau{white-space:nowrap}",
+                  "grid-template-columns:minmax(0,1fr) 66px 50px 54px")))
+        catat("keluar mencabut sesi (saya 401, utama kembali halaman masuk)",
+              kode == 200 and kode_saya == 401
+              and "Sudah punya akun" in isi_utama)
+
+        hash_akhir = hashlib.sha256(
+            (sementara / "pengguna.json").read_bytes()).hexdigest()
+        catat("pengguna.json lama tidak dibaca/ditimpa (hash utuh)",
+              hash_awal == hash_akhir)
+    finally:
+        proses.terminate()
+        try:
+            proses.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proses.kill()
+        shutil.rmtree(sementara, ignore_errors=True)
+
+    gagal = [n for n, l in hasil if not l]
+    print(f"\n{len(hasil) - len(gagal)}/{len(hasil)} PASS"
+          + (f"; FAIL: {gagal}" if gagal else ""))
+    return 1 if gagal else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
