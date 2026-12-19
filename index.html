@@ -1,5 +1,13 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#131722">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="THETHINK CHART">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="ikon/ikon-192.png">
+<link rel="apple-touch-icon" href="ikon/apple-touch-icon.png">
 <title>THETHINK CHART — Dashboard Trading</title>
 <style>
 *{box-sizing:border-box}
@@ -882,7 +890,7 @@ font-variant-numeric:tabular-nums}
   #bilah-bawah .tf-fav-lama{display:none}
 }
 </style></head><body class="belum-masuk">
-<div id="masuk-halaman"><div style="background:#1e222d;border:1px solid #2a2e39;border-radius:10px;padding:22px;width:100%;max-width:380px;color:#d1d4dc"><div style="font-weight:800;color:#fff;font-size:20px">THETHINK<span style="color:#2962ff">·</span>CHART</div><p class="sub">Masuk dengan akun halaman ini. Data dari server HP; kunci Exness tersimpan terenkripsi di server HP, bukan di GitHub.</p><p class="sub" id="masuk-alamat-server">Server HP: mencari alamat… Tidak perlu mengisi alamat apa pun.</p><input id="masuk-nama" placeholder="Nama pengguna" autocomplete="username" style="width:100%;padding:12px;margin:6px 0;background:#131722;color:#d1d4dc;border:1px solid #363c4e;border-radius:6px"><input id="masuk-sandi" type="password" placeholder="Kata sandi" autocomplete="current-password" style="width:100%;padding:12px;margin:6px 0;background:#131722;color:#d1d4dc;border:1px solid #363c4e;border-radius:6px"><p class="sub" id="masuk-pesan" style="color:#f23645">Memeriksa sesi…</p><button style="width:100%;padding:12px;background:#2962ff;color:#fff;border:0;border-radius:6px;font-size:15px" onclick="kirimMasukHalaman('masuk')">Masuk</button><button style="width:100%;padding:12px;margin-top:8px;background:transparent;color:#d1d4dc;border:1px solid #363c4e;border-radius:6px" onclick="kirimMasukHalaman('daftar')">Daftar akun baru</button></div></div>
+<div id="masuk-halaman"><div style="background:#1e222d;border:1px solid #2a2e39;border-radius:10px;padding:22px;width:100%;max-width:380px;color:#d1d4dc"><div style="font-weight:800;color:#fff;font-size:20px">THETHINK<span style="color:#2962ff">·</span>CHART</div><p class="sub">Masuk dengan akun halaman ini. Data dari server HP; kunci Exness tersimpan terenkripsi di server HP, bukan di GitHub.</p><p class="sub" id="masuk-alamat-server">Server HP: mencari alamat… Tidak perlu mengisi alamat apa pun.</p><input id="masuk-nama" placeholder="Nama pengguna" autocomplete="username" style="width:100%;padding:12px;margin:6px 0;background:#131722;color:#d1d4dc;border:1px solid #363c4e;border-radius:6px"><input id="masuk-sandi" type="password" placeholder="Kata sandi" autocomplete="current-password" style="width:100%;padding:12px;margin:6px 0;background:#131722;color:#d1d4dc;border:1px solid #363c4e;border-radius:6px"><p class="sub" id="masuk-pesan" style="color:#f23645">Memeriksa sesi…</p><button style="width:100%;padding:12px;background:#2962ff;color:#fff;border:0;border-radius:6px;font-size:15px" onclick="kirimMasukHalaman('masuk')">Masuk</button><button style="width:100%;padding:12px;margin-top:8px;background:transparent;color:#d1d4dc;border:1px solid #363c4e;border-radius:6px" onclick="kirimMasukHalaman('daftar')">Daftar akun baru</button><button id="tombol-pasang" hidden style="width:100%;padding:12px;margin-top:8px;background:transparent;color:#2962ff;border:1px solid #2962ff;border-radius:6px" onclick="pasangAplikasi()">📲 Pasang aplikasi THETHINK CHART</button></div></div>
 <script>
 // Penahan sampai skrip utama termuat; fungsi aslinya menimpa ini.
 function kirimMasukHalaman(){var e=document.getElementById('masuk-pesan');
@@ -11630,7 +11638,12 @@ function tampilMasukHalaman(pesan){
   '<button style="width:100%;padding:12px;margin-top:8px;'+
   'background:transparent;color:#d1d4dc;border:1px solid #363c4e;'+
   'border-radius:6px" onclick="kirimMasukHalaman(\'daftar\')">'+
-  'Daftar akun baru</button></div>';}
+  'Daftar akun baru</button>'+
+  '<button id="tombol-pasang" hidden style="width:100%;padding:12px;'+
+  'margin-top:8px;background:transparent;color:#2962ff;border:1px '+
+  'solid #2962ff;border-radius:6px" onclick="pasangAplikasi()">'+
+  '📲 Pasang aplikasi THETHINK CHART</button></div>';
+ segarkanTombolPasang();}
 async function kirimMasukHalaman(jenis){
  const nama=document.getElementById('masuk-nama').value.trim();
  const sandi=document.getElementById('masuk-sandi').value;
@@ -11702,4 +11715,23 @@ async function muatSayaAwal(percobaan){
  }
 }
 muatSayaAwal(0);
-</script><div class="menu-melayang" id="menu-klik-kanan" hidden></div><div class="menu-melayang" id="menu-legenda" hidden></div></body></html>
+</script><div class="menu-melayang" id="menu-klik-kanan" hidden></div><div class="menu-melayang" id="menu-legenda" hidden></div><script>
+/* PWA THETHINK CHART: bisa dipasang di HP. Service worker hanya
+   meng-cache tampilan; data/API dari server HP tidak di-cache. */
+let acaraPasang=null;
+function segarkanTombolPasang(){
+ const b=document.getElementById('tombol-pasang');
+ if(b)b.hidden=!acaraPasang;}
+window.addEventListener('beforeinstallprompt',e=>{
+ e.preventDefault();acaraPasang=e;segarkanTombolPasang();});
+window.addEventListener('appinstalled',()=>{acaraPasang=null;
+ segarkanTombolPasang();});
+async function pasangAplikasi(){
+ if(!acaraPasang)return;
+ acaraPasang.prompt();
+ try{await acaraPasang.userChoice;}catch(e){}
+ acaraPasang=null;segarkanTombolPasang();}
+if('serviceWorker' in navigator){
+ window.addEventListener('load',()=>{
+  navigator.serviceWorker.register('sw.js').catch(()=>{});});}
+</script></body></html>
