@@ -4471,6 +4471,11 @@ const JENIS_SINKRON=['objek-gambar','alert-harga','tata-letak',
 let antreSimpanServer={},timerSimpanServer=null,sinkronSiap=false;
 let simpanServerBerjalan=false,janjiSimpanBerjalan=null;
 let statusSimpanTeks='',timerSimpanUlang=null;
+// Cookie sesi terikat host alamat lama: coba ulang ke alamat
+// tunnel baru bisa 401 'masuk dulu'. Antrean tidak boleh berputar
+// 401 tiap 8 detik; berhenti, tampilkan gerbang masuk lagi, dan
+// terkirim sesudah masuk di alamat baru (muatDataServer).
+let simpanTungguMasuk=false;
 // Konfirmasi per jenis: toast 'tersimpan' hanya sesudah server
 // menjawab ok untuk versi perubahan itu, bukan saat ditap.
 let versiSimpanJenis={},versiAntreJenis={},penungguSimpanJenis={};
@@ -4554,6 +4559,7 @@ function kirimSimpanServer(){
   .finally(()=>{janjiSimpanBerjalan=null;});
  return janjiSimpanBerjalan;}
 async function kirimSimpanServerDalam(){
+ if(simpanTungguMasuk)return;
  const data=antreSimpanServer;antreSimpanServer={};
  if(!Object.keys(data).length)return;
  const versiKirim={};
@@ -4565,7 +4571,8 @@ async function kirimSimpanServerDalam(){
    headers:{'Content-Type':'application/json'},
    body:JSON.stringify({data})},15000);
   const d=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(d.galat||('server '+r.status));
+  if(!r.ok){const e=new Error(d.galat||('server '+r.status));
+   e.status=r.status;throw e;}
   const ditolak=Array.isArray(d.ditolak)?d.ditolak:[];
   // Jenis ditolak tidak diantre ulang (tidak meracuni jenis lain);
   // sisanya terbukti tersimpan di server. Penunggu toast per jenis
@@ -4584,9 +4591,24 @@ async function kirimSimpanServerDalam(){
    if(!(k in antreSimpanServer)){
     antreSimpanServer[k]=data[k];
     versiAntreJenis[k]=versiKirim[k];}});
+  if(e.status===401){
+   // Sesi tidak ikut ke alamat baru (cookie host lama): berhenti
+   // mencoba, antrean tetap, masuk lagi di alamat baru lalu
+   // muatDataServer mengirim antrean. Toast tersimpan tetap
+   // hanya sesudah konfirmasi server sesudah masuk lagi.
+   simpanTungguMasuk=true;
+   clearTimeout(timerSimpanUlang);timerSimpanUlang=null;
+   statusSimpan('· tersimpan lokal, sesi belum masuk di alamat '+
+    'server kini — masuk lagi, antrean terkirim sesudah masuk');
+   if(typeof gerbangMasuk==='function')
+    gerbangMasuk('Alamat server berganti; masuk lagi supaya '+
+     'simpanan lokal terkirim ke server. Data tidak hilang.');
+  }else{
+  const jaringan=/fetch|network|load failed|abort|batas waktu/i
+   .test(String(e.message||e));
   statusSimpan('· tersimpan lokal, server gagal ('+
    String(e.message||e)+') — '+
-   ((typeof alamatGagalJaringan!=='undefined'&&alamatGagalJaringan)?
+   (jaringan?
     'alamat server dicari ulang, dicoba lagi ke alamat baru otomatis':
     'dicoba lagi otomatis'));
   clearTimeout(timerSimpanUlang);
@@ -4601,13 +4623,14 @@ async function kirimSimpanServerDalam(){
      new Promise(r=>setTimeout(r,10000))]);
    if(sinkronSiap&&Object.keys(antreSimpanServer).length)
     kirimSimpanServer();},8000);
+  }
  }finally{
   simpanServerBerjalan=false;
   // Perubahan yang masuk selama kiriman berjalan dikirim sekarang,
   // sesudah versi sebelumnya terbukti sampai (atau gagal antre ulang
   // hanya bila tidak ada versi lebih baru menunggu).
   if(sinkronSiap&&Object.keys(antreSimpanServer).length&&
-     !timerSimpanUlang){
+     !timerSimpanUlang&&!simpanTungguMasuk){
    clearTimeout(timerSimpanServer);
    timerSimpanServer=setTimeout(kirimSimpanServer,150);}
  }}
@@ -4635,6 +4658,9 @@ async function muatDataServer(nama){
  try{
   const r=await fetchBatasWaktu('/api/data-pengguna',{},15000);
   if(!r.ok)throw new Error(r.status);
+  // Sesi sah di alamat kini: antrean yang menunggu masuk lagi
+  // sesudah alamat berganti boleh terkirim di bawah.
+  simpanTungguMasuk=false;
   const d=await r.json();const data=d.data||{};
   if(Object.keys(data).length){
    Object.keys(data).forEach(jenis=>{
