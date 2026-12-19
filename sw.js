@@ -1,7 +1,7 @@
 /* THETHINK CHART service worker: cache tampilan saja.
    Data/API (server HP via Funnel, origin lain) tidak pernah di-cache;
    server.json selalu dari jaringan supaya alamat server tidak basi. */
-const CACHE = "thethink-chart-v1";
+const CACHE = "thethink-chart-v2";
 const SHELL = [
   "./",
   "index.html",
