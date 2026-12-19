@@ -1,0 +1,15 @@
+# Rahasia dan data pengguna TIDAK PERNAH masuk repo
+.rahasia-server
+akun.json
+pengguna.json
+sesi.json
+data-pengguna/
+*.log
+*.pid
+tunnel-corvus.url
+tunnel-berhenti
+ca.pem
+cloudflared
+cadangan/
+__pycache__/
+.venv-uji/
