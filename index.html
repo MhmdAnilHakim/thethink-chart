@@ -7,6 +7,9 @@ html,body{height:100%}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
 background:#131722;color:#d1d4dc;margin:0;overflow-x:hidden}
 [hidden]{display:none!important}
+/* Login dulu: aplikasi tidak terlihat sebelum sesi terkonfirmasi. */
+body.belum-masuk #aplikasi{visibility:hidden}
+#masuk-halaman{position:fixed;inset:0;z-index:60;background:#131722;display:flex;align-items:center;justify-content:center;padding:16px}
 #aplikasi{display:grid;grid-template-rows:48px 1fr 28px;height:100dvh}
 /* ---------- bilah atas ---------- */
 #bilah-atas{display:flex;align-items:center;gap:2px;padding:0 8px;
@@ -878,7 +881,13 @@ font-variant-numeric:tabular-nums}
   #tombol-rentang-hp{display:block;flex:none;font-weight:700}
   #bilah-bawah .tf-fav-lama{display:none}
 }
-</style></head><body>
+</style></head><body class="belum-masuk">
+<div id="masuk-halaman"><div style="background:#1e222d;border:1px solid #2a2e39;border-radius:10px;padding:22px;width:100%;max-width:380px;color:#d1d4dc"><div style="font-weight:800;color:#fff;font-size:20px">THETHINK<span style="color:#2962ff">·</span>CHART</div><p class="sub">Masuk dengan akun halaman ini. Data dari server HP; kunci Exness tersimpan terenkripsi di server HP, bukan di GitHub.</p><p class="sub" id="masuk-alamat-server">Server HP: mencari alamat… Tidak perlu mengisi alamat apa pun.</p><input id="masuk-nama" placeholder="Nama pengguna" autocomplete="username" style="width:100%;padding:12px;margin:6px 0;background:#131722;color:#d1d4dc;border:1px solid #363c4e;border-radius:6px"><input id="masuk-sandi" type="password" placeholder="Kata sandi" autocomplete="current-password" style="width:100%;padding:12px;margin:6px 0;background:#131722;color:#d1d4dc;border:1px solid #363c4e;border-radius:6px"><p class="sub" id="masuk-pesan" style="color:#f23645">Memeriksa sesi…</p><button style="width:100%;padding:12px;background:#2962ff;color:#fff;border:0;border-radius:6px;font-size:15px" onclick="kirimMasukHalaman('masuk')">Masuk</button><button style="width:100%;padding:12px;margin-top:8px;background:transparent;color:#d1d4dc;border:1px solid #363c4e;border-radius:6px" onclick="kirimMasukHalaman('daftar')">Daftar akun baru</button></div></div>
+<script>
+// Penahan sampai skrip utama termuat; fungsi aslinya menimpa ini.
+function kirimMasukHalaman(){var e=document.getElementById('masuk-pesan');
+ if(e)e.textContent='Memuat halaman… tunggu sebentar lalu tekan lagi.';}
+</script>
 <div id="toast-status" hidden role="status"></div>
 <div id="aplikasi">
   <!-- Zona 1 bilah atas: urutan menu TradingView THETHINK -->
@@ -2013,6 +2022,8 @@ function tampilFormKunci(pesan){
 async function periksaStatusKunci(){
   try{
     const r=await fetch('/api/saya');
+    if(r.status===401&&!document.body.classList.contains('belum-masuk'))
+      gerbangMasuk('Sesi berakhir, masuk lagi.');
     if(!r.ok)return;
     const d=await r.json();
     if(d.terhubung)tampilTerhubung(d);
@@ -11577,12 +11588,16 @@ langkahAman('indikator',muatPengaturanIndikator);
 langkahAman('timeframe pengguna',muatTimeframePengguna);
 langkahAman('daftar pantau awal',()=>bukaTabBawah('daftar'));
 setInterval(periksaStatusKunci,15000);
+function gerbangMasuk(pesan){document.body.classList.add('belum-masuk');
+ tampilMasukHalaman(pesan);}
+function gerbangTerbuka(){document.body.classList.remove('belum-masuk');
+ const w=document.getElementById('masuk-halaman');if(w)w.hidden=true;}
 function tampilMasukHalaman(pesan){
  let w=document.getElementById('masuk-halaman');
  if(!w){
   w=document.createElement('div');w.id='masuk-halaman';
   w.style.cssText='position:fixed;inset:0;z-index:60;background:'+
-   'rgba(19,23,34,.96);display:flex;align-items:center;'+
+   '#131722;display:flex;align-items:center;'+
    'justify-content:center;padding:16px';
   document.body.appendChild(w);}
  w.hidden=false;
@@ -11629,7 +11644,7 @@ async function kirimMasukHalaman(jenis){
   if(!r.ok)throw new Error(d.galat||('gagal ('+r.status+')'));
   try{localStorage.setItem('alamat-server-produk-'+nama,
    alamatServer);}catch(e){}
-  document.getElementById('masuk-halaman').hidden=true;
+  gerbangTerbuka();bukaTabBawah('daftar');
   muatSayaAwal(0);muatKatalog();muatHargaPublik();muatRiwayat();
  }catch(e){
   const jaringan=/fetch|network|load failed|abort/i.test(e.message||'');
@@ -11643,9 +11658,10 @@ async function kirimMasukHalaman(jenis){
 async function muatSayaAwal(percobaan){
  try{
   const r=await fetch('/api/saya');
-  if(r.status===401){tampilMasukHalaman();return;}
+  if(r.status===401){gerbangMasuk();return;}
   if(!r.ok)throw new Error(r.status);
   const d=await r.json();
+  gerbangTerbuka();bukaTabBawah('daftar');
   // Kunci tersimpan ditampilkan terhubung SEBELUM data lain dimuat,
   // supaya tunnel lambat tidak membuat form kunci tampil lagi.
   if(d.terhubung)tampilTerhubung(d);
@@ -11681,7 +11697,7 @@ async function muatSayaAwal(percobaan){
   if(diGitHubPages()&&!alamatManual)pastikanAlamatServer();
   if((percobaan||0)<12)
    setTimeout(()=>muatSayaAwal((percobaan||0)+1),5000);
-  else tampilMasukHalaman('Server HP belum terjangkau. '+
+  else gerbangMasuk('Server HP belum terjangkau. '+
    'Alamat terbaru dicari otomatis; coba masuk lagi sebentar.');
  }
 }
