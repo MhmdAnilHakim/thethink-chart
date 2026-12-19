@@ -403,7 +403,7 @@ def main():
               "FVG/OB terdekat + latar label tipis",
               all(x in isi for x in (
                   "prioritasLabel(", "Anti-tumpuk", "batasLabel",
-                  "zonaBerlabel", "perTeks[L.teks]>3",
+                  "zonaBerlabel", "perTeks[kunciTeks]>4",
                   "rgba(19,23,34,.74)", "'zona')", "'label')"))
               and "chip-indikator redup\">analisis saja" not in isi)
         catat("Perbaikan visual legenda bertumpuk rapi + bilah atas "
@@ -1449,7 +1449,7 @@ def main():
                   "daftarKom('mtf-bias-kom'",
                   "daftarKom('supply-demand-kom'",
                   "daftarKom('qm-kom'", "daftarKom('cisd-kom'",
-                  "daftarKom('poi-aoi-kom'",
+                  "daftarIndBaru('poi'", "daftarIndBaru('aoi'",
                   "bukan produk pembuat aslinya",
                   "diklaim sama persis",
                   "KATEGORI_INDIKATOR.splice(2,0,'Komunitas')")))
@@ -1674,6 +1674,47 @@ def main():
                   "tampilLabel:'Tampilkan label CRT'",
                   "tampilSweep:'Tandai sapuan CRT'",
                   "if(teks.indexOf('CRT ')===0)return 88;")))
+        catat("indikator kompleks: parameter kaya, label informatif, "
+              "konfirmasi gabungan, POI/AOI dan komponennya "
+              "(OB/FVG/VA/QM/OCL/dll) indikator sendiri-sendiri",
+              all(x in isi_index for x in (
+                  "detailLabel:'Label informatif (harga + jarak %)'",
+                  "konfirmasiGabungan:'Ikut skor konfirmasi gabungan'",
+                  "maksLabel:'Maksimum label indikator'",
+                  "defInd.detailLabel=1",
+                  "Konfirmasi gabungan: ",
+                  "daftarIndBaru('poi','POI (Point of Interest)',"
+                  "'ALCHEMIST'",
+                  "daftarIndBaru('aoi','AOI (Area of Interest)',"
+                  "'ALCHEMIST'",
+                  "mode==='poi'||mode==='aoi'",
+                  "daftarKom('va-kom','VA (Value Area)'",
+                  "daftarKom('ocl-kom','OCL (Open Close Level)'",
+                  "daftarKom('oc-kom','OC (Hidden Base)'",
+                  "daftarKom('classic-a-kom'",
+                  "daftarKom('classic-v-kom'",
+                  "daftarKom('rbs-kom'",
+                  "daftarKom('sbr-kom'",
+                  "daftarKom('bpr-kom'",
+                  "daftarKom('bisi-kom'",
+                  "daftarKom('sibi-kom'",
+                  "daftarKom('mss-kom'",
+                  "daftarKom('displacement-kom'",
+                  "daftarKom('eq-kom'",
+                  "daftarKom('bsl-ssl-kom'",
+                  "daftarKom('rejection-kom'",
+                  "daftarKom('propulsion-kom'",
+                  "daftarKom('ifvg-kom'",
+                  "daftarKom('liquidity-void-kom'",
+                  "daftarKom('ote-kom'",
+                  "daftarIndBaru('konfluensi'",
+                  "daftarIndBaru('tren-multi'",
+                  "daftarIndBaru('squeeze-vol'",
+                  "kuartil:1,bukaTutup:1,ekstensi:0",
+                  "Skor ALCHEMIST ",
+                  "Pita EMA (8/13/21/34/55)"))
+              and "poi-aoi-kom" not in isi_index
+              and "def:{swing:8,poi:1,aoi:1" not in isi_index)
         isi_server = (Path(__file__).parent /
                       "server-exness.py").read_text()
         catat("server berita RSS publik cache 15 detik + cek versi",
