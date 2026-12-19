@@ -4412,6 +4412,7 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
     if(hitungZona[kz]<=batasLabel[kz])zonaBerlabel.add(b);
   }
   const labelAntri=[];
+  const skalaTerpasangY=[];
   const antre=(teks,x,y,warna,ukuran)=>{
     if(teks)labelAntri.push({teks:teks,x:x,y:y,warna:warna,
       ukuran:ukuran,prio:prioritasLabel(teks)});};
@@ -4451,6 +4452,7 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
           ctx.lineTo(kanan,(y1+y2)/2);ctx.stroke();
         }else{
           ctx.fillStyle=rgbaInd(b.warna,
+            b.alpha!==undefined?b.alpha:
             s.transparansi===undefined?0.08:s.transparansi);
           ctx.fillRect(kiri,Math.min(y1,y2),
             Math.max(2,kanan-kiri),Math.abs(y2-y1));
@@ -4458,7 +4460,7 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
           ctx.strokeRect(kiri,Math.min(y1,y2),
             Math.max(2,kanan-kiri),Math.abs(y2-y1));
         }
-      }else if(b.teks&&kanan>40&&
+      }else if(b.teks&&!b.tanpaLabel&&kanan>40&&
           (!kunciZona(b.teks)||zonaBerlabel.has(b))){
         // Label zona di tepi kanan zona (terbaru), anti-tumpuk nanti.
         antre(b.teks,kanan-ctx.measureText(b.teks).width-8,
@@ -4469,11 +4471,11 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
     if(b.jenis==='garis'){
       if(fase!=='label'||b.i2<iAwal||b.i1>iAkhir)continue;
       ctx.strokeStyle=b.warna;ctx.lineWidth=s.tebal||1.5;
-      ctx.setLineDash(b.putus?[6,5]:[]);
+      ctx.setLineDash(b.titik?[2,4]:b.putus?[6,5]:[]);
       ctx.beginPath();ctx.moveTo(X(b.i1),Y(b.p1));
       ctx.lineTo(Math.min(X(b.i2),plotW),Y(b.p2));ctx.stroke();
       ctx.setLineDash([]);
-      if(b.teks)antre(b.teks,
+      if(b.teks&&!b.tanpaLabel)antre(b.teks,
         Math.min(X((b.i1+b.i2)/2),plotW-96),Y(b.p1)-5,b.warna,ukuran);
       continue;
     }
@@ -4482,6 +4484,56 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
       antre(b.teks,X(b.i)-ctx.measureText(b.teks).width/2,
         Y(b.p)+(b.atas?-7:16),b.warna,ukuran);
       continue;
+    }
+    if(b.jenis==='penanda'){
+      // Lingkaran penanda ala contoh setup THETHINK: titik sweep
+      // bertuliskan SWEPT, struktur tertembus bertuliskan BROKEN,
+      // titik entry lingkaran biru kecil. Label pil di bawah/atas.
+      if(fase!=='label'||b.i<iAwal||b.i>iAkhir)continue;
+      const px=X(b.i),py=Y(b.p),r=b.r||11;
+      if(py<-20||py>plotH+20)continue;
+      ctx.save();
+      ctx.fillStyle=rgbaInd(b.warna,0.92);
+      ctx.beginPath();ctx.arc(px,py,r,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=rgbaInd(b.warna,0.45);ctx.lineWidth=4;
+      ctx.beginPath();ctx.arc(px,py,r+3,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,.9)';
+      ctx.beginPath();ctx.arc(px,py,Math.max(2,r*0.32),0,
+        Math.PI*2);ctx.fill();
+      if(b.teks){
+        ctx.font='bold 10px sans-serif';
+        const lebarPil=ctx.measureText(b.teks).width+14;
+        const xPil=Math.max(2,Math.min(px-lebarPil/2,
+          plotW-lebarPil-2));
+        const yPil=b.atas?py-r-24:py+r+8;
+        ctx.fillStyle=rgbaInd(b.warna,0.20);
+        ctx.fillRect(xPil,yPil,lebarPil,16);
+        ctx.strokeStyle=rgbaInd(b.warna,0.7);ctx.lineWidth=1;
+        ctx.strokeRect(xPil,yPil,lebarPil,16);
+        ctx.fillStyle=b.warna;
+        ctx.fillText(b.teks,xPil+7,yPil+12);
+      }
+      ctx.restore();continue;
+    }
+    if(b.jenis==='skala'){
+      // Label harga entry/SL/TP menempel tepi kanan plot, sejajar
+      // skala harga, seperti label harga di gambar contoh.
+      if(fase!=='label')continue;
+      let py=Y(b.p);
+      if(py<9||py>plotH-9)continue;
+      // Geser pil skala yang bertumpuk (TP1/TP2 berdekatan).
+      for(let coba=0;coba<8;coba++){
+        if(!skalaTerpasangY.some(y=>Math.abs(y-py)<19))break;
+        py+=19;if(py>plotH-9)py-=38;
+      }
+      skalaTerpasangY.push(py);
+      ctx.save();ctx.font='bold 10px sans-serif';
+      const lebarPil=ctx.measureText(b.teks).width+12;
+      ctx.fillStyle=b.warna;
+      ctx.fillRect(plotW-lebarPil,py-9,lebarPil,18);
+      ctx.fillStyle='#ffffff';
+      ctx.fillText(b.teks,plotW-lebarPil+6,py+4);
+      ctx.restore();continue;
     }
     if(b.jenis==='panel'){
       if(fase!=='label')continue;
@@ -13647,25 +13699,43 @@ function bentukSetup(cs,s,x){
  const labelOn=!!s.tampilLabelSetup;
  const fmtRR=v=>String(v).replace('.',',');
  const bentuk=[];
+ // Tampilan ala gambar contoh THETHINK 2026-12-20 05:49 WIB:
+ // zona hijau besar entry->target TP2, zona merah muda kecil
+ // entry->SL, garis putus-putus titik entry menuju target,
+ // lingkaran SWEPT di titik sweep, BROKEN bila POI/SL tertembus
+ // badan, label harga entry/SL/TP di skala kanan. Bersih di
+ // portrait: AOI/OB/FVG hanya latar sangat tipis.
+ const iMulai=z.sweep?z.sweep.i:z.iPoi;
+ const iAkhirZona=akhir+8;
  if(s.tampilZonaSetup){
   bentuk.push({jenis:'zona',i1:z.iPoi,atas:z.aoiAtas,
-   i2:akhir,bawah:z.aoiBawah,warna:s.warnaNetral,
+   i2:akhir,bawah:z.aoiBawah,warna:s.warnaNetral,tanpaLabel:true,alpha:0.04,
    teks:labelOn?'Setup AOI':''});
-  bentuk.push({jenis:'zona',i1:z.iPoi,atas:z.entryAtas,
-   i2:akhir,bawah:z.entryBawah,warna:warnaArah,
-   teks:labelOn?'Setup POI '+(z.poiFresh?'(fresh)':'(tersentuh)')+
-    ' zona entry':''});
   if(z.ob)bentuk.push({jenis:'zona',i1:z.ob.i,atas:z.ob.atas,
-   i2:akhir,bawah:z.ob.bawah,warna:warnaArah,
+   i2:akhir,bawah:z.ob.bawah,warna:warnaArah,tanpaLabel:true,alpha:0.05,
    teks:labelOn?'Setup OB':''});
   if(z.fvg)bentuk.push({jenis:'zona',i1:z.fvg.i,
    atas:z.fvg.atas,i2:akhir,bawah:z.fvg.bawah,
-   warna:warnaArah,teks:labelOn?'Setup FVG':''});
+   warna:warnaArah,tanpaLabel:true,alpha:0.05,
+   teks:labelOn?'Setup FVG':''});
+  // Zona merah muda entry->SL (risiko), zona hijau entry->TP2.
+  bentuk.push({jenis:'zona',i1:iMulai,
+   atas:Math.max(z.entry,z.sl),i2:iAkhirZona,
+   bawah:Math.min(z.entry,z.sl),warna:s.warnaBear,tanpaLabel:true,alpha:0.20,
+   teks:labelOn?'Setup Risiko SL':''});
+  bentuk.push({jenis:'zona',i1:iMulai,
+   atas:Math.max(z.entry,tp2),i2:iAkhirZona,
+   bawah:Math.min(z.entry,tp2),warna:s.warnaBull,tanpaLabel:true,alpha:0.20,
+   teks:labelOn?'Setup Target TP2 RR 1:'+fmtRR(rr2):''});
+  bentuk.push({jenis:'zona',i1:z.iPoi,atas:z.entryAtas,
+   i2:akhir,bawah:z.entryBawah,warna:warnaArah,tanpaLabel:true,alpha:0.10,
+   teks:labelOn?'Setup POI '+(z.poiFresh?'(fresh)':'(tersentuh)')+
+    ' zona entry':''});
  }
  if(s.tampilGarisSetup){
   const garisSetup=(p,warna,teks)=>bentuk.push(
-   {jenis:'garis',i1:z.iPoi,p1:p,i2:akhir,p2:p,warna:warna,
-    teks:labelOn?teks:'',putus:!valid});
+   {jenis:'garis',i1:iMulai,p1:p,i2:iAkhirZona,p2:p,warna:warna,
+    teks:labelOn?teks:'',titik:true,tanpaLabel:true});
   garisSetup(z.entry,warnaArah,'Setup Entry '+
    (arah>0?'BUY':'SELL')+' '+formatHarga(z.entry)+' · '+lotTeks);
   garisSetup(z.sl,s.warnaBear,'Setup SL di luar POI/sweep '+
@@ -13674,15 +13744,36 @@ function bentukSetup(cs,s,x){
    formatHarga(tp1));
   garisSetup(tp2,s.warnaBull,'Setup TP2 RR 1:'+fmtRR(rr2)+' '+
    formatHarga(tp2));
+  // Garis putus-putus miring dari titik entry menuju target TP2.
+  bentuk.push({jenis:'garis',i1:iMulai,p1:z.entry,
+   i2:iAkhirZona,p2:tp2,warna:'#787b86',teks:'',putus:true});
+  // Label harga di skala kanan: entry, SL, TP1, TP2.
+  if(labelOn){
+   bentuk.push({jenis:'skala',p:z.entry,warna:warnaArah,
+    teks:'Entry '+formatHarga(z.entry)});
+   bentuk.push({jenis:'skala',p:z.sl,warna:s.warnaBear,
+    teks:'SL '+formatHarga(z.sl)});
+   bentuk.push({jenis:'skala',p:tp1,warna:s.warnaBull,
+    teks:'TP1 '+formatHarga(tp1)});
+   bentuk.push({jenis:'skala',p:tp2,warna:s.warnaBull,
+    teks:'TP2 '+formatHarga(tp2)});
+  }
  }
  if(labelOn){
   bentuk.push({jenis:'label',i:akhir,p:z.entry,
    teks:'Setup '+verdict+(valid?'':' · calon '+
     (arah>0?'BUY':'SELL'))+' · skor '+skor+'/8',
    warna:valid?warnaArah:s.warnaNetral,atas:arah>0});
-  if(z.sweep)bentuk.push({jenis:'label',i:z.sweep.i,
-   p:z.sweep.ekstrem,teks:'Setup Sweep',warna:s.warnaNetral,
-   atas:arah<0});
+  // Titik entry lingkaran biru kecil seperti gambar contoh.
+  bentuk.push({jenis:'penanda',i:iMulai,p:z.entry,r:6,
+   teks:'',warna:'#2962ff'});
+  if(z.sweep)bentuk.push({jenis:'penanda',i:z.sweep.i,
+   p:z.sweep.ekstrem,r:11,teks:'SWEPT',
+   warna:s.warnaNetral,atas:arah<0});
+  const iBroken=tembusSL>=0?tembusSL:tembusPoi;
+  if(iBroken>=0)bentuk.push({jenis:'penanda',i:iBroken,
+   p:tembusSL>=0?z.sl:z.entry,r:11,teks:'BROKEN',
+   warna:'#787b86',atas:arah>0});
   if(mss)bentuk.push({jenis:'label',i:mss.ke,p:mss.dari.p,
    teks:'Setup MSS',warna:warnaArah,atas:arah>0});
  }
@@ -13703,10 +13794,13 @@ function bentukSetup(cs,s,x){
 }
 daftarIndBaru('setup','Setup (Entry/SL/TP)','ALCHEMIST',
  'Setup lengkap di chart: bias HTF, POI/AOI fresh terdekat, '+
- 'OB/FVG sejajar, sweep, MSS/konfirmasi, zona entry, SL di '+
- 'luar POI/sweep, TP1/TP2, label BUY/SELL/NETRAL, skor '+
- 'checklist dan alasan valid/tidak valid. Membeku di POI '+
- 'valid. Analisis saja, bukan perintah entry.',
+ 'OB/FVG sejajar, sweep, MSS/konfirmasi, zona hijau besar '+
+ 'entry ke target TP2, zona merah muda entry ke SL, garis '+
+ 'putus-putus entry menuju target, penanda SWEPT/BROKEN, '+
+ 'label harga entry/SL/TP di skala kanan, label '+
+ 'BUY/SELL/NETRAL, skor checklist dan alasan valid/tidak '+
+ 'valid. Membeku di POI valid. Analisis saja, bukan '+
+ 'perintah entry.',
  {swing:8,arahSetup:0,rrTp1:1.5,rrTp2:2,risikoPersen:0.5,
   equitySetup:0,kursSetup:0,tampilLabelSetup:1,
   tampilGarisSetup:1,tampilZonaSetup:1,transparansi:0.08,
@@ -13721,7 +13815,7 @@ Object.assign(NAMA_PENGATURAN,{
  kursSetup:'Kurs USDIDR untuk lot (0 = kurs live)',
  tampilLabelSetup:'Tampilkan label Setup',
  tampilGarisSetup:'Tampilkan garis entry/SL/TP Setup',
- tampilZonaSetup:'Tampilkan zona POI/AOI/OB/FVG Setup'});
+ tampilZonaSetup:'Tampilkan zona hijau target + merah SL Setup'});
 // Kategori komunitas masuk rel menu indikator.
 if(typeof KATEGORI_INDIKATOR!=='undefined'&&
    !KATEGORI_INDIKATOR.includes('Komunitas'))
