@@ -113,7 +113,7 @@ padding:2px}
 /* panel kanan */
 #panel-kanan{background:#1e222d;border-left:1px solid #2a2e39;
 overflow-y:auto;min-width:0}
-.tab-panel{display:flex;gap:2px;padding:8px 10px 0}
+.tab-panel{display:flex;gap:2px;padding:8px 10px 0;overflow-x:auto}
 .tab-panel button{background:transparent;border:0;color:#787b86;
 font-size:13px;font-weight:700;padding:6px 8px;cursor:pointer;
 border-bottom:2px solid transparent;font-family:inherit}
@@ -317,13 +317,13 @@ border-radius:6px;padding:12px 4px;cursor:pointer;font-family:inherit}
 
 /* Zona 2: lembar Gambar + navigasi bawah ala aplikasi Android */
 #aplikasi{grid-template-rows:48px 1fr 34px 56px}
-#nav-bawah{display:grid;grid-template-columns:repeat(5,1fr);
+#nav-bawah{display:grid;grid-template-columns:repeat(6,1fr);
 background:#1e222d;border-top:1px solid #2a2e39;z-index:26}
 #nav-bawah button{background:transparent;border:0;color:#787b86;
-font-family:inherit;font-size:11px;cursor:pointer;display:flex;
-flex-direction:column;align-items:center;justify-content:center;gap:2px;
-padding:4px 0;min-width:0}
-#nav-bawah button .ikon-nav{font-size:19px;line-height:1}
+font-family:inherit;font-size:10px;line-height:1.1;cursor:pointer;
+display:flex;flex-direction:column;align-items:center;
+justify-content:center;gap:2px;padding:4px 0;min-width:0}
+#nav-bawah button .ikon-nav{font-size:17px;line-height:1}
 #nav-bawah button.aktif{color:#fff}
 #nav-bawah button.aktif .ikon-nav{background:#2962ff;color:#fff;
 border-radius:8px;padding:2px 10px}
@@ -1113,6 +1113,8 @@ document.addEventListener('DOMContentLoaded',()=>{
         <button id="tab-alerts" onclick="bukaPanel('alerts')">Alerts</button>
         <button id="tab-detail" onclick="bukaPanel('detail')">Detail</button>
         <button id="tab-berita" onclick="bukaPanel('berita')">Berita</button>
+        <button id="tab-kalender-panel"
+          onclick="bukaPanel('kalender-panel')">Kalender</button>
       </div>
       <section id="panel-watchlist">
         <div class="kepala-watchlist">
@@ -1156,11 +1158,18 @@ document.addEventListener('DOMContentLoaded',()=>{
         <div id="isi-detail"></div>
       </section>
       <section id="panel-berita" hidden>
-        <div class="kepala-watchlist"><b>Berita &amp; kalender</b>
+        <div class="kepala-watchlist"><b>Berita</b>
           <span class="jarak"></span>
           <button class="alat" title="Lipat panel"
             onclick="lipatPanel()">›</button></div>
         <div id="isi-berita"></div>
+      </section>
+      <section id="panel-kalender-panel" hidden>
+        <div class="kepala-watchlist"><b>Kalender ekonomi</b>
+          <span class="jarak"></span>
+          <button class="alat" title="Lipat panel"
+            onclick="lipatPanel()">›</button></div>
+        <div id="isi-kalender-panel"></div>
       </section>
       <section id="panel-zona3" hidden>
         <div class="kepala-zona3" id="kepala-panel-zona3"></div>
@@ -1211,7 +1220,8 @@ document.addEventListener('DOMContentLoaded',()=>{
       <button id="rel-pine-editor" title="Editor Pine"
         aria-label="Editor Pine"
         onclick="bukaPanel('pine-editor')">&lt;/&gt;</button>
-      <button id="rel-kalender" title="Kalender" aria-label="Kalender"
+      <button id="rel-kalender" title="Kalender ekonomi"
+        aria-label="Kalender ekonomi"
         onclick="bukaPanel('kalender')">🗓</button>
       <button id="rel-berita" title="Berita" aria-label="Berita"
         onclick="bukaPanel('berita-menu')">📰</button>
@@ -1268,7 +1278,8 @@ document.addEventListener('DOMContentLoaded',()=>{
       onclick="resetSkalaHarga()">auto</button>
   </div>
 
-  <!-- Zona 2 navigasi bawah lima tab ala aplikasi Android -->
+  <!-- Zona 2 navigasi bawah enam tab: Kalender ekonomi menu
+       sendiri atas pilihan THETHINK 2026-12-20 -->
   <nav id="nav-bawah" aria-label="Navigasi utama">
     <button data-tab="daftar" class="aktif" onclick="bukaTabBawah('daftar')">
       <span class="ikon-nav">☰</span>Daftar Pantau</button>
@@ -1278,6 +1289,8 @@ document.addEventListener('DOMContentLoaded',()=>{
       <span class="ikon-nav">🧭</span>Jelajahi</button>
     <button data-tab="berita" onclick="bukaTabBawah('berita')">
       <span class="ikon-nav">📰</span>Berita</button>
+    <button data-tab="kalender" onclick="bukaTabBawah('kalender')">
+      <span class="ikon-nav">🗓</span>Kalender</button>
     <button data-tab="profil" onclick="bukaTabBawah('profil')">
       <span class="ikon-nav">👤</span>Profil</button>
   </nav>
@@ -1836,7 +1849,8 @@ function lipatPanel(){
 function bukaPanel(nama){
  panelZona3=nama;
  document.getElementById('kerangka').classList.remove('panel-tutup');
- const dasar=['watchlist','alerts','detail','berita'];
+ const dasar=['watchlist','alerts','detail','berita',
+  'kalender-panel'];
  for(const n of dasar){
   document.getElementById('panel-'+n).hidden=n!==nama;
   const tab=document.getElementById('tab-'+n);
@@ -1848,9 +1862,11 @@ function bukaPanel(nama){
  if(kartuKunci)kartuKunci.hidden=nama!=='watchlist';
  document.querySelectorAll('#rel-kanan button').forEach(b=>
   b.classList.toggle('aktif',b.id==='rel-'+nama||
+   (nama==='kalender-panel'&&b.id==='rel-kalender')||
    (['detail','berita'].includes(nama)&&b.id==='rel-watchlist')));
  if(nama==='detail')renderDetail();
  if(nama==='berita')renderBerita();
+ if(nama==='kalender-panel')renderKalenderPanel();
  if(nama==='alerts')gambarDaftarAlert();
  if(zona3)renderPanelZona3(nama);
  setTimeout(()=>{gambar();},240);
@@ -5323,11 +5339,13 @@ async function muatKalender(){
  }catch(e){kalenderNews=[];kalenderNews.galat=String(e.message||e);}
  return kalenderNews;
 }
-// ---------- menu Berita (dulu Komunitas) ----------
+// ---------- menu Berita (dulu Komunitas) + menu Kalender ----------
 // THETHINK 2026-12-20: menu Komunitas diganti Berita, ditambah
 // kartu dari tangkapan layarnya: News terkini tab Forex & Emas /
-// Kripto / Saham & Indeks, Latest Stories FXStreet tab kategori,
-// kalender ekonomi filter impact/USD 7 hari WIB. Judul RSS publik
+// Kripto / Saham & Indeks dan Latest Stories FXStreet tab kategori.
+// Kalender ekonomi filter impact/USD 7 hari WIB dipisah jadi menu
+// sendiri (tab bawah Kalender, tab panel kanan, rel 🗓, Jelajahi).
+// Judul RSS publik
 // lewat server berlabel sumber apa adanya; tidak diklaim real-time
 // dan bukan umpan/logo TradingView. Sentuh judul = baca di sumber.
 let tabBeritaTerkini='forex',tabFxBerita='semua';
@@ -5386,10 +5404,14 @@ function htmlMenuBerita(prefix){
   '<div id="isi-fx-'+prefix+'"><p class="sub">Memuat FXStreet…</p></div>'+
   '<p class="sub">Gaya daftar Latest Stories: judul, sumber, dan '+
   'umur berita. Kategori perkiraan dari kata kunci judul. Sentuh '+
-  'judul untuk membaca lengkap di sumbernya.</p></div>'+
-  '<div class="kartu-menu-berita"><div class="kepala-menu-berita">'+
+  'judul untuk membaca lengkap di sumbernya.</p></div>';
+}
+function htmlMenuKalender(prefix){
+ return '<div class="kartu-menu-berita"><div class="kepala-menu-berita">'+
   '<b>Kalender ekonomi</b><span class="sub">sumber publik '+
   'Faireconomy · 7 hari ke depan</span></div>'+
+  '<div class="sub" id="diperiksa-kalender-'+prefix+'">'+
+  'diperiksa tiap 1 detik</div>'+
   '<div class="chip-berita-baris">'+
   chipBerita(filterKalenderBerita==='semua','Semua impact',
    "pilihFilterKalenderBerita('semua','"+prefix+"')")+
@@ -5403,7 +5425,8 @@ function htmlMenuBerita(prefix){
   '<p class="sub">Memuat kalender…</p></div>'+
   '<p class="sub">Waktu WIB. Forecast, previous, dan actual apa '+
   'adanya dari sumber publik; actual yang tidak disediakan sumber '+
-  'ditandai jujur, bukan dibuat-buat.</p></div>';
+  'ditandai jujur, bukan dibuat-buat. Diperiksa halaman tiap '+
+  '1 detik, diambil server dari sumber tiap ±15 detik.</p></div>';
 }
 async function isiBeritaTerkini(prefix,paksa){
  const el=document.getElementById('isi-terkini-'+prefix);
@@ -5514,14 +5537,18 @@ async function isiKalenderBerita(prefix,paksa){
 }
 function segarkanMenuBerita(prefix,paksa){
  isiBeritaTerkini(prefix,paksa);isiFxBerita(prefix,paksa);
- isiKalenderBerita(prefix);
+}
+function segarkanMenuKalender(prefix,paksa){
+ isiKalenderBerita(prefix,paksa);
 }
 let versiBeritaTerakhir={};
-async function periksaBeritaDetik(prefix){
+async function periksaBeritaDetik(prefix,jenis){
  // Tiap 1 detik: umur bergerak + cek versi ringan ke server.
  document.querySelectorAll('.umur-berita').forEach(el=>{
   el.textContent=umurBerita(+el.dataset.waktu);});
- const jam=document.getElementById('diperiksa-berita-'+prefix);
+ const jam=document.getElementById(
+  (jenis==='kalender'?'diperiksa-kalender-':'diperiksa-berita-')+
+  prefix);
  if(jam)jam.textContent='diperiksa '+
   new Date().toLocaleTimeString('id-ID',{hour:'2-digit',
    minute:'2-digit',second:'2-digit',timeZone:'Asia/Jakarta'})+
@@ -5533,30 +5560,39 @@ async function periksaBeritaDetik(prefix){
   const v=d.versi,lama=versiBeritaTerakhir;
   const berubah=k=>JSON.stringify(v[k]||{})!==
    JSON.stringify(lama[k]||{});
-  if(lama.forex&&berubah('forex')&&tabBeritaTerkini==='forex')
-   isiBeritaTerkini(prefix,true);
-  if(lama.kripto&&berubah('kripto')&&tabBeritaTerkini==='kripto')
-   isiBeritaTerkini(prefix,true);
-  if(lama.saham&&berubah('saham')&&tabBeritaTerkini==='saham')
-   isiBeritaTerkini(prefix,true);
-  if(lama.forex&&berubah('forex'))isiFxBerita(prefix,true);
-  if(lama.kalender&&berubah('kalender'))
-   isiKalenderBerita(prefix,true);
+  if(jenis==='kalender'){
+   if(lama.kalender&&berubah('kalender'))
+    isiKalenderBerita(prefix,true);
+  }else{
+   if(lama.forex&&berubah('forex')&&tabBeritaTerkini==='forex')
+    isiBeritaTerkini(prefix,true);
+   if(lama.kripto&&berubah('kripto')&&tabBeritaTerkini==='kripto')
+    isiBeritaTerkini(prefix,true);
+   if(lama.saham&&berubah('saham')&&tabBeritaTerkini==='saham')
+    isiBeritaTerkini(prefix,true);
+   if(lama.forex&&berubah('forex'))isiFxBerita(prefix,true);
+  }
   versiBeritaTerakhir=v;
  }catch(e){/* cek berikutnya 1 detik lagi */}
 }
-function mulaiSegarBerita(prefix){
+function mulaiSegarBerita(prefix,jenis){
  clearInterval(timerSegarBerita);
  timerSegarBerita=setInterval(()=>{
-  const el=document.getElementById('isi-fx-'+prefix);
+  const el=document.getElementById(
+   (jenis==='kalender'?'isi-kalender-berita-':'isi-fx-')+prefix);
   if(!el||!document.contains(el)||el.offsetParent===null){
    clearInterval(timerSegarBerita);return;}
-  periksaBeritaDetik(prefix);
+  periksaBeritaDetik(prefix,jenis);
  },1000);
 }
 function pasangMenuBerita(wadah,prefix){
  wadah.innerHTML=htmlMenuBerita(prefix);
- segarkanMenuBerita(prefix,false);mulaiSegarBerita(prefix);
+ segarkanMenuBerita(prefix,false);mulaiSegarBerita(prefix,'berita');
+}
+function pasangMenuKalender(wadah,prefix){
+ wadah.innerHTML=htmlMenuKalender(prefix);
+ segarkanMenuKalender(prefix,false);
+ mulaiSegarBerita(prefix,'kalender');
 }
 function pilihTabBeritaTerkini(tab,prefix){
  tabBeritaTerkini=tab;
@@ -5588,6 +5624,10 @@ function pilihFilterKalenderBerita(tab,prefix){
 function renderBerita(){
  const w=document.getElementById('isi-berita');if(!w)return;
  pasangMenuBerita(w,'panel');
+}
+function renderKalenderPanel(){
+ const w=document.getElementById('isi-kalender-panel');if(!w)return;
+ pasangMenuKalender(w,'panelkal');
 }
 // ---------- perhitungan analisis ----------
 function emaSeri(cs,periode){
@@ -7119,7 +7159,7 @@ function gambarObjek(ctx,X,Y,plotW,plotH){
  }
  ctx.restore();ctx.lineWidth=1;ctx.setLineDash([]);
 }
-// ---------- navigasi bawah lima tab ----------
+// ---------- navigasi bawah enam tab ----------
 function ikonInstrumen(label){
  const peta={SPX:['500','#c62828'],NDQ:['100','#00838f'],
   DJI:['30','#0288d1'],VIX:['◆','#43a047'],DXY:['$','#00796b'],
@@ -7208,6 +7248,7 @@ function renderHalamanTab(tab){
    '<div class="kisi-jelajahi dua" style="margin-top:10px">'+
    kartu('🌍','Analisis Fundamental','analisis-fundamental')+
    kartu('📰','Berita','berita')+
+   kartu('🗓','Kalender ekonomi','kalender')+
    kartu('📈','Chart penuh','chart-penuh')+'</div>'+
    '<div class="bagian-halaman">PERALATAN</div>'+
    '<div class="kisi-jelajahi dua">'+
@@ -7241,6 +7282,13 @@ function renderHalamanTab(tab){
    '" onclick="pilihTabUpdate(\'pemikiran\')">Pemikiran</button></div>'+
    '<div id="isi-update"><p class="sub">Memuat…</p></div>';
   renderUpdateTerkini();
+ }else if(tab==='kalender'){
+  w.innerHTML='<h2>🗓 Kalender ekonomi</h2>'+
+   '<p class="sub">Menu sendiri, terpisah dari Berita. '+
+   'Peristiwa 7 hari ke depan waktu WIB, diperiksa tiap 1 detik.</p>'+
+   '<div id="isi-kalender-halaman"></div>';
+  const elKal=document.getElementById('isi-kalender-halaman');
+  if(elKal)pasangMenuKalender(elKal,'kalenderhalaman');
  }else if(tab==='profil'){
   const nama=indPengguna||'tamu';
   const ide=bacaSimpan('ide-chart',[]);
@@ -7292,6 +7340,7 @@ function dariJelajahi(aksi){
  if(aksi==='teknikal'){bukaTabAnalisis('ai');return;}
  if(aksi==='chart-penuh'){bukaTabBawah('chart');return;}
  if(aksi==='berita'){bukaTabBawah('berita');return;}
+ if(aksi==='kalender'){bukaTabBawah('kalender');return;}
  bukaTabBawah('chart');
  const tombol=document.getElementById('tombol-menu-atas');
  if(aksi==='kisi'){gambarMenuKisi();toggleMenu('menu-kisi-layout',tombol);}
@@ -8203,42 +8252,15 @@ async function renderKalenderZona3(w){
   });
   return;
  }
- w.innerHTML=html+'<div class="kosong">Memuat kalender ekonomi…</div></div>';
- await muatKalender();
- if(panelZona3!=='kalender'||tabKalender!=='ekonomi')return;
- const isi=w.querySelector('.isi-zona3');
- if(!isi)return;
- if(!kalenderNews||!kalenderNews.length){
-  isi.innerHTML='<div class="kosong">Kalender ekonomi belum tersedia'+
-   (kalenderNews&&kalenderNews.galat?' ('+escHtml(kalenderNews.galat)+')':'')+
-   '. Sumber publik yang sudah dipakai tidak memberi data saat ini; '+
-   'akhir pekan kalender memang bisa kosong.</div>'+
-   '<button class="alat" onclick="kalenderNews=null;'+
-   'renderPanelZona3(\'kalender\')">Coba lagi</button>';
-  return;
- }
- const kini=Date.now();
- const daftar=kalenderNews.slice()
-  .sort((a,b)=>new Date(a.date)-new Date(b.date));
- isi.innerHTML='<p class="sub">Sumber publik yang sama dengan Analisis '+
-  'Fundamental. Waktu ditampilkan WIB.</p>'+
-  daftar.slice(0,120).map(e=>{
-   const t=new Date(e.date);
-   const dampak=e.impact==='High'?'🔴 Tinggi':
-    e.impact==='Medium'?'🟠 Sedang':e.impact==='Low'?'🟡 Rendah':
-    escHtml(e.impact||'-');
-   return '<div class="baris-pohon"><span class="nama-pohon"><b>'+
-    escHtml(e.title||'Peristiwa ekonomi')+'</b><span class="sub">'+
-    escHtml(e.country||'')+' · '+dampak+' · '+
-    t.toLocaleString('id-ID',{weekday:'short',day:'2-digit',
-     month:'short',hour:'2-digit',minute:'2-digit'})+' WIB'+
-    (t.getTime()<kini?' · sudah lewat':'')+'</span><span class="sub">'+
-    'Aktual '+escHtml(labelAktual(e))+' · Perkiraan '+
-    (e.forecast||'belum tersedia')+
-    ' · Sebelumnya '+(e.previous||'-')+'</span></span></div>';
-  }).join('')+
-  '<button class="alat" onclick="bukaTabAnalisis(\'fundamental\')">'+
-  'Buka Analisis Fundamental</button>';
+ w.innerHTML=html+'<div class="isi-zona3" '+
+  'id="isi-kalender-zona3"></div>';
+ const isi=document.getElementById('isi-kalender-zona3');
+ if(isi)pasangMenuKalender(isi,'zona3kal');
+ const tombolFund=document.createElement('button');
+ tombolFund.className='alat';
+ tombolFund.textContent='Buka Analisis Fundamental';
+ tombolFund.onclick=()=>bukaTabAnalisis('fundamental');
+ if(isi)isi.appendChild(tombolFund);
 }
 // ---------- Berita, notifikasi, obrolan ----------
 function pilihTabBeritaZona3(tab){tabBeritaZona3=tab;
@@ -8349,7 +8371,7 @@ function renderProduk(w){
   ['🌍','Fundamental','bukaTabAnalisis(\'fundamental\')'],
   ['▦','Penyaring','bukaPanel(\'screener\')'],
   ['🌲','Pohon Objek','bukaPanel(\'pohon\')'],
-  ['🗓','Kalender','bukaPanel(\'kalender\')'],
+  ['🗓','Kalender ekonomi','bukaTabBawah(\'kalender\')'],
   ['✎','Editor Pine','bukaPanel(\'pine-editor\')'],
   ['📰','Berita','bukaPanel(\'berita-menu\')'],
   ['🔔','Peringatan','bukaPanel(\'alerts\')'],
@@ -9858,8 +9880,9 @@ function ubahTemaProfil(v){
 function terapkanBahasa(){
  const en=profilAtur.bahasa==='en';
  document.documentElement.lang=en?'en':'id';
- const nav=en?['Watchlist','Chart','Explore','News','Profile']:
-  ['Daftar Pantau','Chart','Jelajahi','Berita','Profil'];
+ const nav=en?['Watchlist','Chart','Explore','News','Calendar',
+   'Profile']:
+  ['Daftar Pantau','Chart','Jelajahi','Berita','Kalender','Profil'];
  document.querySelectorAll('#nav-bawah button').forEach((b,i)=>{
   const ikon=b.querySelector('.ikon-nav');
   b.innerHTML='';
@@ -9874,7 +9897,8 @@ function terapkanBahasa(){
  if(keluarEl)keluarEl.textContent=en?'Sign out':'Keluar';
  const tabPanel={watchlist:en?'Watchlist':'Daftar Pantauan',
   alerts:'Alerts',detail:en?'Detail':'Detail',
-  berita:en?'News':'Berita'};
+  berita:en?'News':'Berita',
+  'kalender-panel':en?'Calendar':'Kalender'};
  Object.keys(tabPanel).forEach(k=>{
   const el=document.getElementById('tab-'+k);
   if(el)el.textContent=tabPanel[k];
@@ -9886,7 +9910,8 @@ function terapkanBahasa(){
  if(judulAnalisis)judulAnalisis.textContent=
   (en?'Analysis · ':'Analisis · ')+labelAktif+' · '+tfNama(tfLabel);
  const menuUtama={ 'tombol-profil':en?'Profile':'Profil',
-  'rel-berita':en?'News':'Berita'};
+  'rel-berita':en?'News':'Berita',
+  'rel-kalender':en?'Economic calendar':'Kalender ekonomi'};
  Object.keys(menuUtama).forEach(id=>{
   const el=document.getElementById(id);
   if(el){el.title=menuUtama[id];el.setAttribute('aria-label',menuUtama[id]);}});
@@ -11151,7 +11176,8 @@ terapkanBahasa=function(){
   'Jenis data harga':'Price data type','Bandingkan simbol':'Compare symbols',
   'Favorit & templat indikator':'Favorite indicators & templates',
   'Indikator, strategi, dan pola':'Indicators, strategies, and patterns',
-  'Detail simbol':'Symbol details','Berita & kalender':'News & calendar',
+  'Detail simbol':'Symbol details','Berita':'News',
+  'Kalender ekonomi':'Economic calendar',
   'Kunci API Exness Anda':'Your Exness API key'};
  document.querySelectorAll('.menu-melayang h4, .menu-melayang b, '+
   '#panel-kanan .kepala-watchlist b').forEach(el=>{
