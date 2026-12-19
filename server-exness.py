@@ -46,6 +46,9 @@ import base64
 import datetime
 import urllib.error
 import collections
+import email.utils
+import html as html_mod
+import xml.etree.ElementTree as ET
 import gzip
 import hashlib
 import hmac
@@ -211,6 +214,7 @@ CACHE_PUBLIK = {}       # (instrumen, tf) -> (waktu, hasil)
 CACHE_HARGA_PUBLIK = [0, None]
 CACHE_KALENDER = [0, None]       # kalender ekonomi publik via server
 CACHE_KALENDER_PERUSAHAAN = {}   # jenis -> (waktu, hasil)
+CACHE_BERITA = {}               # kategori -> (waktu, hasil RSS publik)
 SEGARKAN_CANDLE = set()          # kunci candle sedang disegarkan
 
 # Katalog instrumen halaman produk: daftar instrumen akun Exness yang
@@ -1441,10 +1445,10 @@ def _ambil_json_publik(url):
 
 def ambil_kalender_ekonomi():
     """Kalender ekonomi publik lewat server (browser pengguna bisa
-    kena Failed to fetch/CORS). Sumber berlabel, cache 10 menit;
+    kena Failed to fetch/CORS). Sumber berlabel, cache 15 detik;
     gagal = galat jujur, bukan data palsu."""
     kini = time.time()
-    if CACHE_KALENDER[1] and kini - CACHE_KALENDER[0] < 600:
+    if CACHE_KALENDER[1] and kini - CACHE_KALENDER[0] < 15:
         return CACHE_KALENDER[1], True
     data = _ambil_json_publik(
         "https://nfs.faireconomy.media/ff_calendar_thisweek.json")
@@ -1582,6 +1586,139 @@ def ambil_kalender_perusahaan(jenis):
     hasil = _pindai_kalender_perusahaan(jenis)
     CACHE_KALENDER_PERUSAHAAN[jenis] = (kini, hasil)
     return hasil, False
+
+
+
+# Berita publik RSS lewat server (browser bisa kena CORS): judul,
+# sumber, umur, tautan ke sumbernya. Berlabel apa adanya; tidak
+# diklaim real-time dan bukan umpan TradingView.
+BERITA_FEED = {
+    "forex": ("https://www.fxstreet.com/rss/news", "FXStreet",
+              "fxstreet.com"),
+    "fxstreet": ("https://www.fxstreet.com/rss/news", "FXStreet",
+                 "fxstreet.com"),
+    "kripto": ("https://cointelegraph.com/rss", "Cointelegraph",
+               "cointelegraph.com"),
+    "saham": ("https://feeds.finance.yahoo.com/rss/2.0/headline"
+              "?s=%5EGSPC&region=US&lang=en-US",
+              "Yahoo Finance", "finance.yahoo.com"),
+}
+
+
+def _kategori_fxstreet(teks):
+    """Kategori perkiraan dari kata kunci judul/ringkasan RSS.
+
+    RSS FXStreet tidak memberi kategori tab dashboard lama, jadi
+    label ini perkiraan kata kunci, bukan kategori resmi sumber."""
+    t = teks.lower()
+    if any(k in t for k in ("how to", "what is", "guide",
+                            "explained", "tutorial", "beginner",
+                            "learn ", "education")):
+        return "edukasi"
+    if any(k in t for k in ("broker", "platform", "regulat",
+                            "licen", "partnership", "appoint",
+                            "acquisition", "prop firm", "industry",
+                            "launches", "launch ")):
+        return "industri"
+    if any(k in t for k in ("technical analysis", "price analysis",
+                            "price forecast", "support and resistance",
+                            "trendline", "moving average", "rsi",
+                            "macd", "chart pattern", "forecast:")):
+        return "teknikal"
+    return "fundamental"
+
+
+def _teks_rss(el, nama):
+    anak = el.find(nama)
+    return (anak.text or "").strip() if anak is not None else ""
+
+
+def ambil_berita(kategori):
+    """Judul berita RSS publik per kategori, cache 15 detik
+    (secepat yang sopan ke sumber RSS; halaman memeriksa server
+    tiap 1 detik dan judul baru tampil seketika sesudah cache
+    server segar).
+
+    Gagal ambil + ada cache lama = cache lama berlabel basi;
+    tanpa cache = galat jujur, bukan judul palsu."""
+    url, sumber, domain = BERITA_FEED[kategori]
+    kini = time.time()
+    simpan = CACHE_BERITA.get(kategori)
+    if simpan and kini - simpan[0] < 15:
+        return simpan[1], True
+    try:
+        req = urllib.request.Request(
+            url, headers={"User-Agent": "Mozilla/5.0 THETHINK-CHART/1.0",
+                          "Accept": "application/rss+xml, text/xml"})
+        with urllib.request.urlopen(req, timeout=12) as r:
+            mentah = r.read(2_000_000)
+        akar = ET.fromstring(mentah)
+    except Exception:
+        if simpan:
+            hasil = dict(simpan[1])
+            hasil["basi"] = True
+            return hasil, True
+        raise
+    berita = []
+    for item in akar.findall(".//item")[:30]:
+        judul = html_mod.unescape(_teks_rss(item, "title"))[:300]
+        tautan = _teks_rss(item, "link")
+        if not judul or not tautan.startswith("https://"):
+            continue
+        ringkas = re.sub(r"<[^>]+>", " ",
+                         html_mod.unescape(
+                             _teks_rss(item, "description")))
+        ringkas = re.sub(r"\s+", " ", ringkas).strip()[:240]
+        try:
+            waktu = int(email.utils.parsedate_to_datetime(
+                _teks_rss(item, "pubDate")).timestamp())
+        except Exception:
+            waktu = 0
+        berita.append({
+            "judul": judul, "tautan": tautan, "waktu": waktu,
+            "ringkas": ringkas, "sumber": sumber, "domain": domain,
+            "kategori_fx": _kategori_fxstreet(judul + " " + ringkas)})
+    if not berita:
+        if simpan:
+            hasil = dict(simpan[1])
+            hasil["basi"] = True
+            return hasil, True
+        raise ValueError("RSS publik kosong")
+    hasil = {"kategori": kategori, "sumber": sumber, "domain": domain,
+             "diambil": int(kini), "basi": False, "berita": berita}
+    CACHE_BERITA[kategori] = (kini, hasil)
+    return hasil, False
+
+
+
+def cek_berita():
+    """Versi ringan untuk pemeriksaan halaman tiap 1 detik.
+
+    Memicu ambil RSS/kalender hanya bila cache server lewat 15
+    detik (sopan ke sumber); balasan kecil: versi per kategori +
+    waktu ambil. Halaman mengambil judul penuh hanya bila versi
+    berubah, jadi judul baru tampil <=1 detik sesudah server
+    menerimanya tanpa membanjiri sumber atau tunnel."""
+    versi = {}
+    for kategori in ("forex", "kripto", "saham"):
+        try:
+            hasil, _ = ambil_berita(kategori)
+            atas = hasil["berita"][0] if hasil["berita"] else {}
+            versi[kategori] = {
+                "diambil": hasil["diambil"],
+                "atas": atas.get("judul", "")[:120],
+                "jumlah": len(hasil["berita"])}
+        except Exception as e:
+            versi[kategori] = {"galat": str(e)[:120]}
+    try:
+        kal, _ = ambil_kalender_ekonomi()
+        versi["kalender"] = {"diambil": kal["diambil"],
+                             "jumlah": kal["jumlah"]}
+    except Exception as e:
+        versi["kalender"] = {"galat": str(e)[:120]}
+    return {"versi": versi, "server_time": int(time.time()),
+            "catatan": "halaman memeriksa tiap 1 detik; sumber RSS "
+                       "dan kalender diambil server tiap +-15 detik"}
 
 
 def ambil_candle_publik(instrumen, tf, limit=1000):
@@ -2103,6 +2240,37 @@ class Penangan(BaseHTTPRequestHandler):
                     {"galat": "kalender ekonomi publik tidak "
                               "terjangkau dari server: " +
                               str(e)[:120],
+                     "retry_after": 60}, 502)
+                return
+            self.kirim_json(dict(hasil, ok=True, cache=dari_cache))
+        elif jalur == "/api/berita":
+            # Berita RSS publik lewat server terikat sesi, berlabel
+            # sumber; judul saja + tautan ke sumbernya.
+            nama = sesi_valid(self)
+            if not nama:
+                self.kirim_json({"galat": "masuk dulu"}, 401)
+                return
+            if not batas_ok(f"berita:{nama}", 240):
+                self.kirim_json(
+                    {"galat": "terlalu banyak permintaan berita",
+                     "retry_after": 60}, 429)
+                return
+            q = urllib.parse.parse_qs(
+                urllib.parse.urlparse(self.path).query)
+            kategori = (q.get("kategori") or ["forex"])[0]
+            if kategori == "cek":
+                self.kirim_json(dict(cek_berita(), ok=True))
+                return
+            if kategori not in BERITA_FEED:
+                self.kirim_json(
+                    {"galat": "kategori berita tidak sah"}, 400)
+                return
+            try:
+                hasil, dari_cache = ambil_berita(kategori)
+            except Exception as e:
+                self.kirim_json(
+                    {"galat": "berita publik tidak terjangkau "
+                              "dari server: " + str(e)[:120],
                      "retry_after": 60}, 502)
                 return
             self.kirim_json(dict(hasil, ok=True, cache=dari_cache))
