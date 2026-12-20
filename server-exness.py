@@ -1311,6 +1311,16 @@ def batas_ok(kunci_batas, maks, jendela=60):
     return True
 
 
+def cache_candle_ada(cache, kunci):
+    """Cache candle masih layak tampil (<30 menit): melayaninya
+    tidak memukul hulu, jadi tidak dihitung ke batas permintaan.
+    Tanpa ini pindah timeframe bolak-balik menghabiskan batas
+    60/menit lalu chart kosong 429 padahal datanya ada di cache."""
+    with KUNCI_CANDLE:
+        simpan = cache.get(kunci)
+    return bool(simpan and time.time() - simpan[0] < 1800)
+
+
 def token_cookie(penangan):
     for bagian in penangan.headers.get("Cookie", "").split(";"):
         bagian = bagian.strip()
@@ -2295,10 +2305,6 @@ class Penangan(BaseHTTPRequestHandler):
             if not nama:
                 galat_candle("masuk dulu", 401, "unauthorized")
                 return
-            if not batas_ok(f"candle:{nama}", 60):
-                galat_candle("terlalu banyak permintaan candle",
-                             429, "rate_limited", 60)
-                return
             q = urllib.parse.parse_qs(
                 urllib.parse.urlparse(self.path).query)
             instrumen = (q.get("instrumen") or [""])[0]
@@ -2328,6 +2334,13 @@ class Penangan(BaseHTTPRequestHandler):
                     f"limit harus 1-{CANDLE_JUMLAH[tf]} untuk {tf}",
                     400)
                 return
+            if not cache_candle_ada(
+                    CACHE_CANDLE,
+                    (nama, instrumen, tf, int(limit_teks))) and \
+                    not batas_ok(f"candle:{nama}", 60):
+                galat_candle("terlalu banyak permintaan candle",
+                             429, "rate_limited", 60)
+                return
             try:
                 hasil, dari_cache = ambil_candle_pengguna(
                     nama, instrumen, tf, int(limit_teks))
@@ -2344,11 +2357,6 @@ class Penangan(BaseHTTPRequestHandler):
             if not nama:
                 self.kirim_json({"galat": "masuk dulu"}, 401)
                 return
-            if not batas_ok(f"candle:{nama}", 60):
-                self.kirim_json(
-                    {"galat": "terlalu banyak permintaan candle",
-                     "retry_after": 60}, 429)
-                return
             q = urllib.parse.parse_qs(
                 urllib.parse.urlparse(self.path).query)
             instrumen = (q.get("instrumen") or [""])[0]
@@ -2362,6 +2370,18 @@ class Penangan(BaseHTTPRequestHandler):
                 self.kirim_json(
                     {"galat": "candle publik belum tersedia untuk "
                               "instrumen/timeframe ini"}, 400)
+                return
+            # Ember publik terpisah dari candle Exness: halaman
+            # menembak keduanya paralel tiap pindah timeframe,
+            # ember bersama membuat batas habis dua kali lebih
+            # cepat lalu chart kosong 429.
+            if not cache_candle_ada(
+                    CACHE_PUBLIK,
+                    (instrumen, tf, int(limit_teks))) and \
+                    not batas_ok(f"candle-publik:{nama}", 60):
+                self.kirim_json(
+                    {"galat": "terlalu banyak permintaan candle",
+                     "retry_after": 60}, 429)
                 return
             try:
                 hasil, dari_cache = ambil_candle_publik(
