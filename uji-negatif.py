@@ -1934,6 +1934,16 @@ def main():
                   "candles.length>jumlahCandleTf(tfLabel)",
                   "Semakin kecil timeframe semakin banyak candle")),
               f"jenjang={nilai_jenjang}")
+        # Yahoo menolak range=3mo interval 5m/15m/30m (422):
+        # M3/M5/M10/M15/M30 kosong 2026-12-20. Rentang intraday
+        # harus 60d dengan cadangan rentang lebih kecil.
+        catat("candle publik Yahoo intraday range 60d bukan 3mo "
+              "(M3/M5/M10/M15/M30 tidak kosong)",
+              '"60d" if interval_y in ("5m", "15m", "30m")'
+              in isi_server
+              and '"3mo" if interval_y' not in isi_server
+              and 'for rentang_coba in (rentang_y, "1mo", "5d")'
+              in isi_server)
         catat("keluar mencabut sesi (saya 401, utama kembali halaman masuk)",
               kode == 200 and kode_saya == 401
               and "Sudah punya akun" in isi_utama)
