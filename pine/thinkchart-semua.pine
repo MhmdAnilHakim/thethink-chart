@@ -156,11 +156,20 @@ f_tanda(on, teks, syarat, atas, col) =>
         label.new(bar_index, atas ? high : low, teks, style=atas ? label.style_label_down : label.style_label_up, color=color.new(col, 10), textcolor=color.white, size=size.small)
 
 // ===== Data timeframe lain, hanya bila indikatornya menyala =====
-[htfClose, htfOpen] = request.security(syminfo.tickerid, htf, [close, open])
-[pdh, pdl, pdc, dailyOpen] = request.security(syminfo.tickerid, "D", [high[1], low[1], close[1], open])
-[pwh, pwl, weeklyOpen] = request.security(syminfo.tickerid, "W", [high[1], low[1], open])
-[pmh, pml] = request.security(syminfo.tickerid, "M", [high[1], low[1]])
-[crtHigh, crtLow, crtClose] = request.security(syminfo.tickerid, "240", [high[1], low[1], close[1]])
+htfClose = request.security(syminfo.tickerid, htf, close)
+htfOpen = request.security(syminfo.tickerid, htf, open)
+pdh = request.security(syminfo.tickerid, "D", high[1])
+pdl = request.security(syminfo.tickerid, "D", low[1])
+pdc = request.security(syminfo.tickerid, "D", close[1])
+dailyOpen = request.security(syminfo.tickerid, "D", open)
+pwh = request.security(syminfo.tickerid, "W", high[1])
+pwl = request.security(syminfo.tickerid, "W", low[1])
+weeklyOpen = request.security(syminfo.tickerid, "W", open)
+pmh = request.security(syminfo.tickerid, "M", high[1])
+pml = request.security(syminfo.tickerid, "M", low[1])
+crtHigh = request.security(syminfo.tickerid, "240", high[1])
+crtLow = request.security(syminfo.tickerid, "240", low[1])
+crtClose = request.security(syminfo.tickerid, "240", close[1])
 biasBuy = htfClose > htfOpen
 sweepSell = not na(lastSH) and high > lastSH and close < lastSH
 sweepBuy = not na(lastSL) and low < lastSL and close > lastSL
