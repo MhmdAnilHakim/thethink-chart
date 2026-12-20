@@ -93,6 +93,25 @@ on_ote_kom = input.bool(false, "OTE 62-79%", group="Komunitas")
 on_konfluensi = input.bool(false, "Konfluensi SMC/ICT/MSNR/CRT", group="Komunitas")
 on_alchemist = input.bool(true, "ALCHEMIST", group="ALCHEMIST")
 
+// ===== The-Think: penandaan lengkap =====
+// THETHINK 2026-12-20 11:31 WIB: indikator baru namanya The-Think,
+// isinya penandaan Key Levels, Support & Resistance, Candle &
+// Price Action, Institutional/Imbalance, Market Structure/
+// Liquidity, Session/Psychological, MSNR, Execution/Advanced
+// Narrative, singkatan OCL..LTF, dan konsep Sweep..Weak/Strong.
+// Centangan The-Think menyalakan semuanya, grup di bawahnya
+// bisa dimatikan satu-satu. Dihitung sendiri dari candle;
+// gambar/tulisan sumber tidak disalin. Analisis saja.
+on_thethink = input.bool(false, "The-Think", group="The-Think")
+tt_keylevels = input.bool(true, "The-Think: Key Levels + Support & Resistance", group="The-Think")
+tt_priceaction = input.bool(true, "The-Think: Candle & Price Action", group="The-Think")
+tt_institutional = input.bool(true, "The-Think: Institutional + Imbalance", group="The-Think")
+tt_structure = input.bool(true, "The-Think: Market Structure + Liquidity", group="The-Think")
+tt_session = input.bool(true, "The-Think: Session + Psychological", group="The-Think")
+tt_msnr = input.bool(true, "The-Think: MSNR + singkatan + konsep", group="The-Think")
+tt_execution = input.bool(true, "The-Think: Execution + Advanced Narrative", group="The-Think")
+tt_panel = input.bool(true, "The-Think: panel penandaan", group="The-Think")
+
 atr = math.sum(high - low, 14) / 14
 ph = ta.pivothigh(high, swingLen, swingLen)
 pl = ta.pivotlow(low, swingLen, swingLen)
@@ -165,6 +184,7 @@ dailyOpen = request.security(syminfo.tickerid, "D", open)
 pwh = request.security(syminfo.tickerid, "W", high[1])
 pwl = request.security(syminfo.tickerid, "W", low[1])
 weeklyOpen = request.security(syminfo.tickerid, "W", open)
+monthlyOpen = request.security(syminfo.tickerid, "M", open)
 pmh = request.security(syminfo.tickerid, "M", high[1])
 pml = request.security(syminfo.tickerid, "M", low[1])
 crtHigh = request.security(syminfo.tickerid, "240", high[1])
@@ -401,3 +421,99 @@ if barstate.islast and (on_setup or on_alchemist) and not na(lastSH) and not na(
             table.cell(panelSetup, 1, 9, str.tostring(tp2, format.mintick), text_color=color.white)
             table.cell(panelSetup, 0, 10, "Catatan", text_color=color.white)
             table.cell(panelSetup, 1, 10, "analisis saja", text_color=color.white)
+
+// ===== The-Think digambar hanya di candle terakhir =====
+var table panelTheThink = table.new(position.bottom_right, 2, 10, bgcolor=color.new(color.black, 20))
+if barstate.islast and on_thethink and not na(lastSH) and not na(lastSL)
+    ttMid = (lastSH + lastSL) / 2
+    ttRange = math.max(lastSH - lastSL, atr)
+    ttPos = math.max(0, math.min(1, (close - lastSL) / ttRange))
+    ttMag = math.pow(10, math.floor(math.log10(math.abs(close))) - 1)
+    ttRound = math.round(close / ttMag) * ttMag
+    ttQuarter = math.round(close / (ttMag / 4)) * (ttMag / 4)
+    ttBig = math.round(close / (ttMag * 10)) * (ttMag * 10)
+    jamTT = hour(time, "Asia/Jakarta")
+    ttKill = (jamTT >= 14 and jamTT < 17) or (jamTT >= 19 and jamTT < 23)
+    if tt_keylevels
+        f_level(true, "Major/External/Range High", lastSH, color.red)
+        f_level(true, "Major/External/Range Low", lastSL, color.teal)
+        f_level(true, "Minor/Swing/Resistance/BSL", lastSH, color.red)
+        f_level(true, "Minor/Swing/Support/SSL", lastSL, color.teal)
+        f_level(true, "Old High", prevSH, color.red)
+        f_level(true, "Old Low", prevSL, color.teal)
+        f_level(true, "Protected/Strong High", biasBuy ? na : lastSH, color.red)
+        f_level(true, "Protected/Strong Low", biasBuy ? lastSL : na, color.teal)
+        f_level(true, "Weak High/EQH", math.abs(lastSH - nz(prevSH, lastSH)) <= atr * 0.35 ? lastSH : na, color.orange)
+        f_level(true, "Weak Low/EQL", math.abs(lastSL - nz(prevSL, lastSL)) <= atr * 0.35 ? lastSL : na, color.orange)
+        f_level(true, "Key Level/POI", ttMid, color.yellow)
+        box.new(lastSHBar, lastSH, bar_index + zonaKanan, lastSHBodyBot, border_color=color.new(color.red, 40), bgcolor=color.new(color.red, 88))
+        label.new(bar_index + zonaKanan, lastSH, "Supply Zone/SBR/Rejection Zone", style=label.style_label_left, color=color.red, textcolor=color.white, size=size.small)
+        box.new(lastSLBar, lastSLBodyTop, bar_index + zonaKanan, lastSL, border_color=color.new(color.teal, 40), bgcolor=color.new(color.teal, 88))
+        label.new(bar_index + zonaKanan, lastSL, "Demand Zone/RBS/Reaction Zone", style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.small)
+    if tt_priceaction
+        label.new(bar_index, high, close >= open ? "Bullish Candle/Price Action naik" : "Bearish Candle/Price Action turun", style=label.style_label_down, color=close >= open ? color.teal : color.red, textcolor=color.white, size=size.small)
+        label.new(bar_index, low, "Candle Structure Body " + str.tostring(math.abs(close - open), format.mintick) + " Wick " + str.tostring(high - math.max(open, close), format.mintick) + "/" + str.tostring(math.min(open, close) - low, format.mintick), style=label.style_label_up, color=color.gray, textcolor=color.white, size=size.small)
+        if high - math.max(open, close) > math.abs(close - open) * 1.5 or math.min(open, close) - low > math.abs(close - open) * 1.5
+            label.new(bar_index, high, "Reaction/Rejection", style=label.style_label_down, color=color.orange, textcolor=color.white, size=size.small)
+    if tt_institutional
+        box.new(lastSHBar, lastSHBodyTop, bar_index + zonaKanan, lastSHBodyBot, border_color=color.new(color.red, 30), bgcolor=color.new(color.red, 85))
+        label.new(bar_index + zonaKanan, lastSHBodyTop, "OB/BB/MB/Rejection/Propulsion/Supply/Origin/Decision/Extreme", style=label.style_label_left, color=color.red, textcolor=color.white, size=size.small)
+        box.new(lastSLBar, lastSLBodyTop, bar_index + zonaKanan, lastSLBodyBot, border_color=color.new(color.teal, 30), bgcolor=color.new(color.teal, 85))
+        label.new(bar_index + zonaKanan, lastSLBodyBot, "OB/BB/MB/Demand/Origin/Decision/Extreme", style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.small)
+        if bullFVG or bearFVG
+            label.new(bar_index, bullFVG ? low : high, "FVG/Imbalance/Gap Zone", style=bullFVG ? label.style_label_up : label.style_label_down, color=color.fuchsia, textcolor=color.white, size=size.small)
+        if dispUp or dispDn
+            label.new(bar_index, close, "Displacement/Price Inefficiency/Liquidity Void/Volume Imbalance/IFVG", style=label.style_label_left, color=color.orange, textcolor=color.white, size=size.small)
+    if tt_structure
+        box.new(math.min(lastSHBar, lastSLBar), lastSH, bar_index + zonaKanan, lastSL, border_color=color.new(color.gray, 60), bgcolor=color.new(color.gray, 95))
+        label.new(bar_index + zonaKanan, ttMid, "Dealing Range/Internal-External/Liquidity Pool/Resting-Engineered/Stop Cluster/IDM", style=label.style_label_left, color=color.gray, textcolor=color.white, size=size.small)
+        f_level(true, "EQH/BSL", lastSH, color.orange)
+        f_level(true, "EQL/SSL", lastSL, color.orange)
+    if tt_session
+        f_level(true, "Asian/London/NY High + Session Liquidity", lastSH, color.aqua)
+        f_level(true, "Asian/London/NY Low + Session Liquidity", lastSL, color.aqua)
+        f_level(true, "Midnight/Daily Open", dailyOpen, color.yellow)
+        f_level(true, "Weekly Open", weeklyOpen, color.yellow)
+        f_level(true, "Monthly Open", monthlyOpen, color.yellow)
+        f_level(true, "PDH", pdh, color.yellow)
+        f_level(true, "PDL", pdl, color.yellow)
+        f_level(true, "PWH", pwh, color.yellow)
+        f_level(true, "PWL", pwl, color.yellow)
+        f_level(true, "Big Figure", ttBig, color.purple)
+        f_level(true, "Round Number", ttRound, color.purple)
+        f_level(true, "Quarter Level", ttQuarter, color.purple)
+        box.new(bar_index - 50, lastSH, bar_index + zonaKanan, ttMid, border_color=color.new(color.red, 70), bgcolor=color.new(color.red, 94))
+        label.new(bar_index + zonaKanan, (lastSH + ttMid) / 2, "Premium", style=label.style_label_left, color=color.red, textcolor=color.white, size=size.small)
+        box.new(bar_index - 50, ttMid, bar_index + zonaKanan, lastSL, border_color=color.new(color.teal, 70), bgcolor=color.new(color.teal, 94))
+        label.new(bar_index + zonaKanan, (ttMid + lastSL) / 2, "Discount", style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.small)
+        f_level(true, "Equilibrium", ttMid, color.yellow)
+    if tt_msnr
+        label.new(bar_index + zonaKanan, close, "MSNR Pool/Session/Asian Range/London-NY Open/Refinement/Confirmation-Sniper/Scalping-Intraday-Swing-Position", style=label.style_label_left, color=color.lime, textcolor=color.black, size=size.small)
+        label.new(bar_index, high, "OCL RBS DBR RBD DBD SBR IDM BOS CHOCH MSS EQH EQL SSL BSL OB BB MB IFVG FVG POI PD Array SMT* AMD CISD QM BMS HTF LTF", style=label.style_label_down, color=color.lime, textcolor=color.black, size=size.small)
+        label.new(bar_index, low, "Sweep Grab Mitigation Imbalance Expansion Consolidation Manipulation Distribution Accumulation Reaccumulation Retracement Continuation Reversal Turtle Soup Judas Killzone Wyckoff Spring Upthrust UTAD Compression Repricing Stop Hunt Fakeout Trap Momentum Shift", style=label.style_label_up, color=color.lime, textcolor=color.black, size=size.small)
+        if sweepSell or sweepBuy
+            label.new(bar_index, sweepSell ? high : low, "Sweep/Grab/Stop Hunt/Fakeout/Trap/Turtle Soup" + (ttKill ? "/Judas Swing/Killzone" : ""), style=sweepSell ? label.style_label_down : label.style_label_up, color=color.orange, textcolor=color.white, size=size.small)
+    if tt_execution
+        label.new(bar_index + zonaKanan, ttMid, "Entry Model/Confirmation/MSS/BOS/CHOCH/CISD/Repricing Level", style=label.style_label_left, color=color.blue, textcolor=color.white, size=size.small)
+        label.new(bar_index - 20, ttMid, "Expansion Origin/Manipulation/Distribution/Accumulation/Reaccumulation/Delivery Shift/POI", style=label.style_label_right, color=color.purple, textcolor=color.white, size=size.small)
+    if tt_panel
+        table.cell(panelTheThink, 0, 0, "The-Think", text_color=color.white)
+        table.cell(panelTheThink, 1, 0, str.tostring(math.round(ttPos * 100)) + "% range " + (ttPos < 0.5 ? "Discount" : "Premium"), text_color=color.white)
+        table.cell(panelTheThink, 0, 1, "HTF/LTF", text_color=color.white)
+        table.cell(panelTheThink, 1, 1, (biasBuy ? "HTF naik" : "HTF turun") + (ttKill ? " Killzone" : ""), text_color=color.white)
+        table.cell(panelTheThink, 0, 2, "Key/SR", text_color=color.white)
+        table.cell(panelTheThink, 1, 2, "Major Minor Old Swing Protected Weak Strong Supply Demand", text_color=color.white)
+        table.cell(panelTheThink, 0, 3, "Institusi", text_color=color.white)
+        table.cell(panelTheThink, 1, 3, "OB BB MB FVG IFVG Void Origin Extreme", text_color=color.white)
+        table.cell(panelTheThink, 0, 4, "Likuiditas", text_color=color.white)
+        table.cell(panelTheThink, 1, 4, "EQH EQL BSL SSL Pool IDM Stop Cluster", text_color=color.white)
+        table.cell(panelTheThink, 0, 5, "Sesi/Psiko", text_color=color.white)
+        table.cell(panelTheThink, 1, 5, "Asia London NY PDH PDL PWH PWL Round Quarter", text_color=color.white)
+        table.cell(panelTheThink, 0, 6, "MSNR", text_color=color.white)
+        table.cell(panelTheThink, 1, 6, "OCL RBS DBR RBD DBD SBR BOS CHOCH MSS QM AMD CISD BMS", text_color=color.white)
+        table.cell(panelTheThink, 0, 7, "Konsep", text_color=color.white)
+        table.cell(panelTheThink, 1, 7, "Sweep Grab Wyckoff Spring Upthrust UTAD Displacement", text_color=color.white)
+        table.cell(panelTheThink, 0, 8, "Entry", text_color=color.white)
+        table.cell(panelTheThink, 1, 8, "Confirmation/Sniper/Scalping/Intraday/Swing/Position", text_color=color.white)
+        table.cell(panelTheThink, 0, 9, "Catatan", text_color=color.white)
+        table.cell(panelTheThink, 1, 9, "SMT* perlu simbol pembanding; analisis saja", text_color=color.white)
