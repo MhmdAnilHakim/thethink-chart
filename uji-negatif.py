@@ -1985,6 +1985,24 @@ def main():
                   "QM Quasimodo: bahu kiri",
                   "MAPPING: tanpa panel daftar",
                   "detailLabel:0,konfirmasiGabungan:0")))
+        isi_pine = (Path(__file__).parent / "pine" /
+                    "thinkchart-semua.pine").read_text()
+        catat("mapping label anti-tumpuk + hanya dekat harga "
+              "fresh (12:08: label menumpuk jauh dari harga)",
+              all(x in isi_index for x in (
+                  "jarakMaksMap=Math.max(atrMap*6",
+                  "Math.abs(hargaKiniMap)*0.0025",
+                  "const dekatHarga=(atas,bawah)=>",
+                  "!dekatHarga(Math.max(b.atas,b.bawah)",
+                  "!dekatHarga(b.p1)", "!dekatHarga(b.p))"))
+              and all(x in isi_pine for x in (
+                  "jarakMaksMapping = math.max(atr * 6, "
+                  "math.abs(close) * 0.0025)",
+                  "f_label_anti(x, y, teks, col, gaya)",
+                  "labelTerpasangY",
+                  "math.abs(harga - close) <= jarakMaksMapping",
+                  "jarakZona <= jarakMaksMapping"))
+              and "atr * 14, close * 0.025" not in isi_pine)
         isi_server = (Path(__file__).parent /
                       "server-exness.py").read_text()
         catat("server berita RSS publik cache 15 detik + cek versi",
