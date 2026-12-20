@@ -447,8 +447,8 @@ def main():
               all(x in isi for x in (
                   "legendaLipat", "toggleLegendaLipat()",
                   "▸ Indikator (", "lebarAwal()",
-                  "innerWidth<760?40:90", "plotH-52",
-                  "Di atas tombol zoom")))
+                  "innerWidth<760?40:90", "plotH-118",
+                  "di atas\n      // tombol Analisis")))
         # Bilah atas portrait tidak terpotong (tangkapan layar
         # THETHINK 13:32 WIB: "Ta" + menu lipat tidak terlihat).
         # Uji nyata dari CSS: label diringkas ikon, tidak ada
@@ -477,11 +477,11 @@ def main():
         segmen_skala = isi.split(
             "Skala awal hanya dari candle jendela yang tampil")[1] \
             .split("const Y=")[0]
-        catat("skala awal hanya candle jendela tampil, zona jauh "
-              "tidak memaksa skala melebar",
+        catat("skala awal candle jendela tampil + level setup "
+              "ALC/Setup dimuat utuh, zona jauh lain tidak melebar",
               "for(let i=iAwal;i<=iAkhir;i++)" in segmen_skala
               and "candles[i].h" in segmen_skala
-              and "bentukIndikator" not in segmen_skala
+              and "Skala otomatis memuat level setup" in isi
               and "innerWidth<760?40:90" in isi)
         sumber_server = (BASE / "server-exness.py").read_text()
         catat("server timeframe gabungan berlabel + bucket Senin/"
@@ -1886,7 +1886,7 @@ def main():
                   "'ALC Gambar 1 Bias HTF '",
                   "'ALC Gambar 2 Tarikan '",
                   "'ALC Gambar 3 Zona '",
-                  "'ALC Gambar 4 Sweep'",
+                  "'ALC Gambar 4 Sweep '",
                   "'ALC Gambar 5 Konfirmasi '",
                   "'ALC Gambar 6 Entry retest '",
                   "'ALC Gambar NETRAL'",
@@ -1902,9 +1902,30 @@ def main():
                   "hanyaFreshGambar:'Hanya zona fresh ",
                   "tampilTahapGambar:'Label tahap 1-6 ",
                   "if(teks.indexOf('ALC Gambar')===0)return 93;",
-                  "id!=='alchemist-gambar'&&",
+                  "ALCHEMIST Setup Gambar adalah pendukung",
                   "Dihitung sendiri dari candle",
                   "analisis saja, bukan perintah entry")))
+        catat("ALC Gambar kompleks 09:38: zona lebar +24, skala "
+              "otomatis memuat setup, label tahap berlevel tersebar, "
+              "panel rincian di atas Analisis, Setup lama sepakat",
+              all(x in isi_index for x in (
+                  "const iAkhirZona=akhir+24;",
+                  "Skala otomatis memuat level setup",
+                  "jendela={lebar:Math.max(lebarAwal(),55),kanan:-16}",
+                  "b.jenis==='rincian'",
+                  "yBawahCat=plotH-118",
+                  "Cadangan area tombol Analisis",
+                  "jenisKonfluensi",
+                  "dataAlc:{arah:arah,valid:valid",
+                  "alcSepakat",
+                  "bias:['alchemist-gambar'",
+                  "zona:['alchemist-gambar'",
+                  "sweep:['alchemist-gambar'",
+                  "konfirmasi:['alchemist-gambar'",
+                  "target:['alchemist-gambar'",
+                  "Invalidasi: badan candle menembus SL",
+                  "Alternatif: bila invalidasi tertembus",
+                  "Checklist: '+checklist.map")))
         isi_server = (Path(__file__).parent /
                       "server-exness.py").read_text()
         catat("server berita RSS publik cache 15 detik + cek versi",
