@@ -1,6 +1,6 @@
 //@version=5
-indicator("THETHINK CHART - Semua + Setup Gambar", overlay=true, max_boxes_count=500, max_lines_count=500, max_labels_count=500)
-// Indikator khas THETHINK CHART saja: Setup Gambar, POI, AOI, QM, OCL, OB,
+indicator("THETHINK CHART - Semua + ALCHEMIST", overlay=true, max_boxes_count=500, max_lines_count=500, max_labels_count=500)
+// Indikator khas THETHINK CHART saja: ALCHEMIST (isi urutan e-book: bias HTF, tarikan likuiditas, zona SNR fresh/OB 50%/CE/QM/OC-OCL, sweep, konfirmasi, entry retest, SL, TP), POI, AOI, QM, OCL, OB,
 // FVG, VA, SNR, SMC/ICT/MSNR, CRT, Narrative, Konfluensi dan komponennya.
 // Indikator bawaan TradingView dan sejenisnya tidak dimasukkan.
 // Ringan untuk Basic: yang centangnya mati tidak dihitung, gambar hanya di
@@ -15,11 +15,11 @@ rr2 = input.float(2.0, "RR TP2 Setup", minval=0.5, step=0.1, group="Umum")
 jendela = input.int(300, "Candle terakhir digambar", minval=100, maxval=1000, group="Umum")
 dalamJendela = bar_index > last_bar_index - jendela
 
-// ===== Pengaturan Setup Gambar =====
-arahInput = input.string("Otomatis", "Arah Setup Gambar", options=["Otomatis", "Beli saja", "Jual saja"], group="Setup Gambar")
-tampilLabel = input.bool(true, "Tampilkan label tahap", group="Setup Gambar")
-tampilPanel = input.bool(true, "Tampilkan panel skor", group="Setup Gambar")
-zonaKanan = input.int(24, "Zona membentang ke kanan (candle)", minval=5, maxval=100, group="Setup Gambar")
+// ===== Pengaturan ALCHEMIST =====
+arahInput = input.string("Otomatis", "Arah ALCHEMIST", options=["Otomatis", "Beli saja", "Jual saja"], group="ALCHEMIST")
+tampilLabel = input.bool(true, "Tampilkan label tahap", group="ALCHEMIST")
+tampilPanel = input.bool(true, "Tampilkan panel skor", group="ALCHEMIST")
+zonaKanan = input.int(24, "Zona membentang ke kanan (candle)", minval=5, maxval=100, group="ALCHEMIST")
 vaLen = input.int(120, "VA: candle lookback", minval=20, maxval=200, group="Komponen")
 
 // ===== Centangan indikator khas THETHINK CHART =====
@@ -91,7 +91,7 @@ on_ifvg_kom = input.bool(false, "IFVG", group="Komunitas")
 on_liquidity_void_kom = input.bool(false, "Liquidity Void", group="Komunitas")
 on_ote_kom = input.bool(false, "OTE 62-79%", group="Komunitas")
 on_konfluensi = input.bool(false, "Konfluensi SMC/ICT/MSNR/CRT", group="Komunitas")
-on_setup_gambar = input.bool(true, "Setup Gambar", group="Setup")
+on_alchemist = input.bool(true, "ALCHEMIST", group="ALCHEMIST")
 
 atr = math.sum(high - low, 14) / 14
 ph = ta.pivothigh(high, swingLen, swingLen)
@@ -296,7 +296,7 @@ if barstate.islast and on_konfluensi
     skorKonf = (biasBuy ? 2 : -2) + (sweptBuy ? 2 : sweptSell ? -2 : 0) + (confirmBuy ? 2 : confirmSell ? -2 : 0) + (bullFVG ? 1 : bearFVG ? -1 : 0) + (dispUp ? 1 : dispDn ? -1 : 0)
     label.new(bar_index + 24, close, "Konfluensi skor " + str.tostring(skorKonf) + (skorKonf > 0 ? " condong BUY" : skorKonf < 0 ? " condong SELL" : " netral"), style=label.style_label_left, color=color.fuchsia, textcolor=color.white, size=size.small)
 
-// ===== Setup Gambar lengkap + VA, hanya candle terakhir =====
+// ===== ALCHEMIST lengkap + VA, hanya candle terakhir =====
 var table panelSetup = table.new(position.top_right, 2, 11, bgcolor=color.new(color.black, 20))
 if barstate.islast and on_va_kom
     pocPrice = close
@@ -316,24 +316,24 @@ if barstate.islast and on_va_kom
     line.new(bar_index - vaLen, pocPrice, bar_index + zonaKanan, pocPrice, color=color.new(color.orange, 0), width=2)
     line.new(bar_index - vaLen, val, bar_index + zonaKanan, val, color=color.new(color.orange, 20), style=line.style_dashed)
     label.new(bar_index + zonaKanan, pocPrice, "VA POC " + str.tostring(pocPrice, format.mintick), style=label.style_label_left, color=color.new(color.orange, 10), textcolor=color.white, size=size.small)
-if barstate.islast and (on_setup or on_setup_gambar) and not na(lastSH) and not na(lastSL)
+if barstate.islast and (on_setup or on_alchemist) and not na(lastSH) and not na(lastSL)
     biasSell = htfClose < htfOpen
     buyMode = arahInput == "Beli saja" ? true : arahInput == "Jual saja" ? false : biasBuy
     sellMode = arahInput == "Jual saja" ? true : arahInput == "Beli saja" ? false : biasSell
     if buyMode or sellMode
         float zoneTop = na
         float zoneBot = na
-        zoneName = "SNR"
+        zoneName = "SNR fresh"
         for i = 1 to 50
             if buyMode and close[i] < open[i] and close[i - 1] > open[i - 1] and close[i - 1] - open[i - 1] > atr * 0.8
                 zoneTop := high[i]
                 zoneBot := low[i]
-                zoneName := "OB 50%"
+                zoneName := "OB 50% / CE"
                 break
             if sellMode and close[i] > open[i] and close[i - 1] < open[i - 1] and open[i - 1] - close[i - 1] > atr * 0.8
                 zoneTop := high[i]
                 zoneBot := low[i]
-                zoneName := "OB 50%"
+                zoneName := "OB 50% / CE"
                 break
         if not na(zoneTop) and math.abs((zoneTop + zoneBot) / 2 - close) > math.max(atr * 14, close * 0.025)
             zoneTop := na
@@ -341,7 +341,7 @@ if barstate.islast and (on_setup or on_setup_gambar) and not na(lastSH) and not 
         if na(zoneTop)
             zoneTop := buyMode ? lastSL + atr * 0.3 : lastSH + atr * 0.3
             zoneBot := buyMode ? lastSL - atr * 0.3 : lastSH - atr * 0.3
-            zoneName := "SNR / POI"
+            zoneName := "SNR fresh / QM / OC-OCL / CE"
         entry = zoneBot + (zoneTop - zoneBot) * 0.475
         slRaw = buyMode ? math.min(zoneBot, nz(sweepLow, zoneBot)) - atr * 0.2 : math.max(zoneTop, nz(sweepHigh, zoneTop)) + atr * 0.2
         risk = math.max(math.abs(entry - slRaw), atr * 0.9)
@@ -379,7 +379,7 @@ if barstate.islast and (on_setup or on_setup_gambar) and not na(lastSH) and not 
             label.new(x2, tp1, "TP1 " + str.tostring(tp1, format.mintick), style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.small)
             label.new(x2, tp2, "TP2 " + str.tostring(tp2, format.mintick), style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.small)
         if tampilPanel
-            table.cell(panelSetup, 0, 0, "Setup", text_color=color.white)
+            table.cell(panelSetup, 0, 0, "ALCHEMIST", text_color=color.white)
             table.cell(panelSetup, 1, 0, dirTxt + " " + str.tostring(score) + "/8", text_color=color.white)
             table.cell(panelSetup, 0, 1, "1 Bias HTF", text_color=color.white)
             table.cell(panelSetup, 1, 1, buyMode ? "naik" : "turun", text_color=color.white)
