@@ -1,5 +1,5 @@
 //@version=5
-indicator("THETHINK CHART - Setup + Komponen", overlay=true, max_boxes_count=100, max_lines_count=100, max_labels_count=100)
+indicator("THETHINK CHART - Semua + Setup Gambar", overlay=true, max_boxes_count=100, max_lines_count=100, max_labels_count=100)
 // Indikator khas THETHINK CHART saja: Setup Gambar, POI, AOI, QM, OCL, OB,
 // FVG, VA, SNR, SMC/ICT/MSNR, CRT, Narrative, Konfluensi dan komponennya.
 // Indikator bawaan TradingView dan sejenisnya tidak dimasukkan.
@@ -128,11 +128,11 @@ f_tanda(on, teks, syarat, atas, col) =>
         label.new(bar_index, atas ? high : low, teks, style=atas ? label.style_label_down : label.style_label_up, color=color.new(col, 10), textcolor=color.white, size=size.small)
 
 // ===== Data timeframe lain, hanya bila indikatornya menyala =====
-[htfClose, htfOpen] = (on_setup_gambar or on_setup or on_konfluensi or on_narrative or on_mtf_bias_kom) ? request.security(syminfo.tickerid, htf, [close, open]) : [na, na]
-[pdh, pdl, pdc, dailyOpen] = on_keylevels ? request.security(syminfo.tickerid, "D", [high[1], low[1], close[1], open]) : [na, na, na, na]
-[pwh, pwl, weeklyOpen] = on_keylevels ? request.security(syminfo.tickerid, "W", [high[1], low[1], open]) : [na, na, na]
-[pmh, pml] = on_keylevels ? request.security(syminfo.tickerid, "M", [high[1], low[1]]) : [na, na]
-[crtHigh, crtLow, crtClose] = on_crt ? request.security(syminfo.tickerid, "240", [high[1], low[1], close[1]]) : [na, na, na]
+[htfClose, htfOpen] = request.security(syminfo.tickerid, htf, [close, open])
+[pdh, pdl, pdc, dailyOpen] = request.security(syminfo.tickerid, "D", [high[1], low[1], close[1], open])
+[pwh, pwl, weeklyOpen] = request.security(syminfo.tickerid, "W", [high[1], low[1], open])
+[pmh, pml] = request.security(syminfo.tickerid, "M", [high[1], low[1]])
+[crtHigh, crtLow, crtClose] = request.security(syminfo.tickerid, "240", [high[1], low[1], close[1]])
 biasBuy = htfClose > htfOpen
 sweepSell = not na(lastSH) and high > lastSH and close < lastSH
 sweepBuy = not na(lastSL) and low < lastSL and close > lastSL
