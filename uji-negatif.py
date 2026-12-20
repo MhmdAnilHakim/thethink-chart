@@ -1874,7 +1874,37 @@ def main():
                   "if(teks.indexOf('Narrative')===0)return 91;",
                   "['Narrative mendukung ('+narrative.kelas+')',",
                   "' · narrative '+narrative.kelas+",
-                  "!/^(Setup|Narrative) /.test(b.teks)")))
+                  "!/^(Setup|Narrative|ALC Gambar) /.test(b.teks)")))
+        catat("indikator ALCHEMIST Setup Gambar: urutan gambar "
+              "e-book bias HTF, tarikan, zona SNR fresh/OB 50%/"
+              "CE/QM/OC, sweep, konfirmasi, entry retest, SL/TP "
+              "RR, label tahap, skor /8, netral tarikan tak jelas",
+              all(x in isi_index for x in (
+                  "daftarIndBaru('alchemist-gambar',",
+                  "'ALCHEMIST Setup Gambar',",
+                  "function bentukAlchemistGambar(cs,s,x)",
+                  "'ALC Gambar 1 Bias HTF '",
+                  "'ALC Gambar 2 Tarikan '",
+                  "'ALC Gambar 3 Zona '",
+                  "'ALC Gambar 4 Sweep'",
+                  "'ALC Gambar 5 Konfirmasi '",
+                  "'ALC Gambar 6 Entry retest '",
+                  "'ALC Gambar NETRAL'",
+                  "netral bila tarikan tidak jelas",
+                  "zona kunci SNR fresh/OB 50%/CE/QM/OC",
+                  "jenis:'SNR fresh'", "jenis:'OB 50%'",
+                  "jenis:'CE 47,5%'", "jenis:'QM'",
+                  "jenis:'OC/OCL'",
+                  "skor checklist '",
+                  "'/8 · tahap: 1 bias HTF '",
+                  "SL '+formatHarga(sl)+' di luar zona/sweep",
+                  "menuju likuiditas lawan",
+                  "hanyaFreshGambar:'Hanya zona fresh ",
+                  "tampilTahapGambar:'Label tahap 1-6 ",
+                  "if(teks.indexOf('ALC Gambar')===0)return 93;",
+                  "id!=='alchemist-gambar'&&",
+                  "Dihitung sendiri dari candle",
+                  "analisis saja, bukan perintah entry")))
         isi_server = (Path(__file__).parent /
                       "server-exness.py").read_text()
         catat("server berita RSS publik cache 15 detik + cek versi",
