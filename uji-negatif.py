@@ -1711,7 +1711,7 @@ def main():
                   "daftarIndBaru('tren-multi'",
                   "daftarIndBaru('squeeze-vol'",
                   "kuartil:1,bukaTutup:1,ekstensi:0",
-                  "Skor ALCHEMIST ",
+                  "Skor checklist ",
                   "Pita EMA (8/13/21/34/55)"))
               and "poi-aoi-kom" not in isi_index
               and "def:{swing:8,poi:1,aoi:1" not in isi_index)
@@ -1874,7 +1874,7 @@ def main():
                   "if(teks.indexOf('Narrative')===0)return 91;",
                   "['Narrative mendukung ('+narrative.kelas+')',",
                   "' · narrative '+narrative.kelas+",
-                  "!/^(Setup|Narrative|ALC Gambar) /.test(b.teks)")))
+                  "!/^(Setup|Narrative|[1-6] |Target|Risiko|Jalur|Tarikan|Equilibrium) /.test(b.teks)")))
         catat("indikator ALCHEMIST Setup Gambar: urutan gambar "
               "e-book bias HTF, tarikan, zona SNR fresh/OB 50%/"
               "CE/QM/OC, sweep, konfirmasi, entry retest, SL/TP "
@@ -1883,13 +1883,13 @@ def main():
                   "daftarIndBaru('alchemist-gambar',",
                   "'ALCHEMIST Setup Gambar',",
                   "function bentukAlchemistGambar(cs,s,x)",
-                  "'ALC Gambar 1 Bias HTF '",
-                  "'ALC Gambar 2 Tarikan '",
-                  "'ALC Gambar 3 Zona '",
-                  "'ALC Gambar 4 Sweep '",
-                  "'ALC Gambar 5 Konfirmasi '",
-                  "'ALC Gambar 6 Entry retest '",
-                  "'ALC Gambar NETRAL'",
+                  "'1 Bias HTF '",
+                  "'2 Tarikan '",
+                  "'3 '+zona.jenis+",
+                  "'4 Sweep '",
+                  "'5 Konfirmasi '",
+                  "'6 Entry retest '",
+                  "tahap('NETRAL'",
                   "netral bila tarikan tidak jelas",
                   "zona kunci SNR fresh/OB 50%/CE/QM/OC",
                   "jenis:'SNR fresh'", "jenis:'OB 50%'",
@@ -1901,7 +1901,7 @@ def main():
                   "menuju likuiditas lawan",
                   "hanyaFreshGambar:'Hanya zona fresh ",
                   "tampilTahapGambar:'Label tahap 1-6 ",
-                  "if(teks.indexOf('ALC Gambar')===0)return 93;",
+                  "if(/^[1-6] (Bias HTF|Tarikan|SNR|OB|FVG|CE|QM|OC|Sweep|Konfirmasi|Entry)/.test(teks))return 93;",
                   "ALCHEMIST Setup Gambar adalah pendukung",
                   "Dihitung sendiri dari candle",
                   "analisis saja, bukan perintah entry")))
@@ -1926,6 +1926,30 @@ def main():
                   "Invalidasi: badan candle menembus SL",
                   "Alternatif: bila invalidasi tertembus",
                   "Checklist: '+checklist.map")))
+        catat("label chart isi saja 10:01: OCL/QM/POI/AOI/OB/FVG/"
+              "VA/SNR tampil, tanpa label ALCHEMIST/ALC Gambar "
+              "di label chart (nama menu/legenda tetap)",
+              all(x in isi_index for x in (
+                  "tahap('1 Bias HTF '", "tahap('2 Tarikan '",
+                  "tahap('3 '+zona.jenis+", "tahap('4 Sweep '",
+                  "tahap('5 Konfirmasi '",
+                  "tahap('6 Entry retest '", "tahap('NETRAL'",
+                  "teks:labelOn?zona.jenis:''",
+                  "teks:'Entry '+formatHarga(entry)",
+                  "teks:'SL '+formatHarga(sl)",
+                  "teks:'TP1 '+formatHarga(tp1)",
+                  "teks:'TP2 '+formatHarga(tp2)",
+                  "'SNR R'", "'SNR S'",
+                  "teks:'Skor checklist '",
+                  "jenis:'OC/OCL'", "jenis:'QM'",
+                  "'POI '", "'AOI '", "'OCL buy'",
+                  "teks:'VAH'", "teks:'VAL'",
+                  "daftarIndBaru('alchemist-gambar',"
+                  "'ALCHEMIST Setup Gambar',"))
+              and all(x not in isi_index for x in (
+                  "ALC Gambar", "ALC Entry", "ALC SL",
+                  "ALC TP1", "ALC TP2", "'ALC R'", "'ALC S'",
+                  "Skor ALCHEMIST", "teks:'ALCHEMIST:")))
         isi_server = (Path(__file__).parent /
                       "server-exness.py").read_text()
         catat("server berita RSS publik cache 15 detik + cek versi",
