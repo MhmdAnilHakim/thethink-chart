@@ -2001,6 +2001,26 @@ def main():
               in isi_index
               and "candles.length&&sumberCandle==='exness'"
               not in isi_index)
+        # Error timeframe/chart 2026-12-20: pindah timeframe
+        # berulang menghabiskan batas candle 60/menit (ember
+        # bersama Exness+publik, cache ikut dihitung) lalu chart
+        # kosong 429. Cache harus dilayani tanpa batas, ember
+        # publik terpisah, halaman menggabung cache timeframe
+        # lain dan mencoba lagi sesudah retry_after.
+        catat("pindah timeframe berulang tidak mengosongkan chart "
+              "(cache bebas batas, ember publik terpisah, gabung "
+              "cache timeframe lain, coba lagi sesudah 429)",
+              all(x in isi_server for x in (
+                  "def cache_candle_ada",
+                  "cache_candle_ada(\n                    CACHE_CANDLE",
+                  "cache_candle_ada(\n                    CACHE_PUBLIK",
+                  'batas_ok(f"candle-publik:{nama}", 60)'))
+              and all(x in isi_index for x in (
+                  "hanya permintaan",
+                  "digabung dari cache",
+                  "batas permintaan candle, mencoba lagi dalam",
+                  "fetchBatasWaktu('/api/candle?instrumen='",
+                  "!kunciSaya.terhubung")))
         catat("keluar mencabut sesi (saya 401, utama kembali halaman masuk)",
               kode == 200 and kode_saya == 401
               and "Sudah punya akun" in isi_utama)
