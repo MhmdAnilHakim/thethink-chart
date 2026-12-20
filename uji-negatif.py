@@ -562,8 +562,8 @@ def main():
                  "timeframe sisipan baris baru"),
                 ("/api/candle?instrumen=XAUUSD&tf=../M5",
                  "timeframe sisipan path"),
-                ("/api/candle?instrumen=XAUUSD&tf=M5&limit=1001",
-                 "limit di atas 1000"),
+                ("/api/candle?instrumen=XAUUSD&tf=M5&limit=3001",
+                 "limit di atas jenjang M5 3000"),
                 ("/api/candle?instrumen=XAUUSD&tf=M5&limit=abc",
                  "limit bukan angka")):
             kode, isi, _ = minta("GET", jalur, cookie=cookie_b)
@@ -1515,7 +1515,7 @@ def main():
                   "belum rilis", "Tidak ada peristiwa ",
                   "cadangan, menyegarkan Exness",
                   "cadangan, Exness:", "labelSumberCandle",
-                  "ambilPublik(1000)", "fetchBatasWaktu",
+                  "ambilPublik(jumlahCandleTf(tfLabel))", "fetchBatasWaktu",
                   "tungguSimpanServer(8000)", "pagehide",
                   ".baris-pantau .ubah-pantau{white-space:nowrap}",
                   "grid-template-columns:minmax(0,1fr) 66px 50px 54px")))
@@ -1897,6 +1897,43 @@ def main():
                   "antrean terkirim sesudah masuk",
                   "alamatGagalJaringan=false"))
               and isi_index.count("tandaiAlamatTidakSehat()") >= 2)
+        # Jenjang jumlah candle: semakin kecil timeframe semakin
+        # banyak, turun ketat S5 6000 .. MN1 240, sama server+halaman,
+        # riwayat diambil bertahap maks 1000/permintaan.
+        import re as _re
+        def _jenjang(teks, pola):
+            m = _re.search(pola + r"\s*=\s*\{([^}]+)\}", teks)
+            return {k: int(v) for k, v in
+                    _re.findall(r"(S5|S10|S15|S30|M1|M2|M3|M5|M10|M15|"
+                                r"M30|M45|H1|H2|H3|H4|H6|H8|H12|D1|"
+                                r"W1|MN1)\"?\s*:\s*(\d+)", m.group(1))}
+        jenjang_server = _jenjang(isi_server, "CANDLE_JUMLAH")
+        jenjang_halaman = _jenjang(isi_index, "JUMLAH_CANDLE_TF")
+        urut_tf = ["S5", "S10", "S15", "S30", "M1", "M2", "M3",
+                   "M5", "M10", "M15", "M30", "M45", "H1", "H2",
+                   "H3", "H4", "H6", "H8", "H12", "D1", "W1", "MN1"]
+        nilai_jenjang = [jenjang_server.get(k, 0) for k in urut_tf]
+        catat("candle berjenjang: timeframe kecil paling banyak "
+              "S5 6000 turun ketat sampai MN1 240, server=halaman, "
+              "paginasi 1000/permintaan + label jumlah",
+              jenjang_server == jenjang_halaman
+              and nilai_jenjang[0] == 6000
+              and nilai_jenjang[-1] == 240
+              and all(a > b for a, b in
+                      zip(nilai_jenjang, nilai_jenjang[1:]))
+              and all(x in isi_server for x in (
+                  "def _ambil_candle_banyak",
+                  "ThreadPoolExecutor(max_workers=4)",
+                  '"batas_jenjang": CANDLE_JUMLAH[tf]',
+                  '"jumlah_diminta": limit',
+                  "endTime"))
+              and all(x in isi_index for x in (
+                  "function jumlahCandleTf",
+                  "function labelJumlahCandle",
+                  "ambilPublik(jumlahCandleTf(tfLabel))",
+                  "candles.length>jumlahCandleTf(tfLabel)",
+                  "Semakin kecil timeframe semakin banyak candle")),
+              f"jenjang={nilai_jenjang}")
         catat("keluar mencabut sesi (saya 401, utama kembali halaman masuk)",
               kode == 200 and kode_saya == 401
               and "Sudah punya akun" in isi_utama)
