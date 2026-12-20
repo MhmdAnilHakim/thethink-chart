@@ -1804,6 +1804,24 @@ def ambil_candle_publik(instrumen, tf, limit=1000):
         simpan = CACHE_PUBLIK.get(kunci)
         if simpan and kini - simpan[0] < CANDLE_CACHE_TTL[tf]:
             return simpan[1], True
+        if simpan and kini - simpan[0] < 1800 and \
+                kunci not in SEGARKAN_CANDLE:
+            # Cache basi layak tampil seketika; segarkan di latar
+            # supaya muat candle jenjang besar tidak menunggu lagi.
+            SEGARKAN_CANDLE.add(kunci)
+            def segarkan_publik():
+                try:
+                    with KUNCI_CANDLE:
+                        CACHE_PUBLIK.pop(kunci, None)
+                    ambil_candle_publik(instrumen, tf, limit)
+                except Exception:
+                    pass
+                finally:
+                    with KUNCI_CANDLE:
+                        SEGARKAN_CANDLE.discard(kunci)
+            threading.Thread(target=segarkan_publik,
+                             daemon=True).start()
+            return simpan[1], True
     candles = []
     sumber = ""
     if instrumen in PUBLIK_BINANCE:
@@ -1922,7 +1940,7 @@ def ambil_candle_publik(instrumen, tf, limit=1000):
              "batas_jenjang": CANDLE_JUMLAH[tf],
              "sumber": sumber}
     with KUNCI_CANDLE:
-        CACHE_PUBLIK[kunci] = (kini, hasil)
+        CACHE_PUBLIK[kunci] = (time.time(), hasil)
     return hasil, False
 
 
