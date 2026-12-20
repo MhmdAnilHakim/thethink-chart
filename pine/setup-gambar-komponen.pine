@@ -1,0 +1,279 @@
+//@version=5
+indicator("Setup Gambar + Komponen", overlay=true, max_boxes_count=500, max_lines_count=500, max_labels_count=500)
+
+// ===================== Pengaturan Setup =====================
+htf        = input.timeframe("240", "Timeframe bias HTF", group="Setup")
+swingLen   = input.int(8, "Panjang swing", minval=2, maxval=50, group="Setup")
+rr1        = input.float(1.5, "RR TP1", minval=0.5, step=0.1, group="Setup")
+rr2        = input.float(2.0, "RR TP2", minval=0.5, step=0.1, group="Setup")
+arahInput  = input.string("Otomatis", "Arah", options=["Otomatis", "Beli saja", "Jual saja"], group="Setup")
+tampilSetup = input.bool(true, "Tampilkan Setup Gambar", group="Setup")
+tampilLabel = input.bool(true, "Tampilkan label tahap", group="Setup")
+tampilPanel = input.bool(true, "Tampilkan panel skor", group="Setup")
+zonaKanan  = input.int(24, "Zona membentang ke kanan (candle)", minval=5, maxval=100, group="Setup")
+
+// ===================== Pengaturan Komponen =====================
+tampilPOI = input.bool(false, "POI", group="Komponen")
+tampilAOI = input.bool(false, "AOI", group="Komponen")
+tampilQM  = input.bool(false, "QM", group="Komponen")
+tampilOCL = input.bool(false, "OCL", group="Komponen")
+tampilOB  = input.bool(false, "OB", group="Komponen")
+tampilFVG = input.bool(false, "FVG", group="Komponen")
+tampilVA  = input.bool(false, "VA (VAH/POC/VAL)", group="Komponen")
+tampilSNR = input.bool(false, "SNR", group="Komponen")
+vaLen     = input.int(120, "VA: candle lookback", minval=20, maxval=500, group="Komponen")
+
+atr = ta.atr(14)
+ph = ta.pivothigh(high, swingLen, swingLen)
+pl = ta.pivotlow(low, swingLen, swingLen)
+
+var float lastSH = na
+var float lastSL = na
+var int lastSHBar = na
+var int lastSLBar = na
+var float prevSH = na
+var float prevSL = na
+
+if not na(ph)
+    prevSH := lastSH
+    lastSH := high[swingLen]
+    lastSHBar := bar_index - swingLen
+if not na(pl)
+    prevSL := lastSL
+    lastSL := low[swingLen]
+    lastSLBar := bar_index - swingLen
+
+// ===================== Komponen: POI / AOI / SNR =====================
+if not na(ph)
+    if tampilPOI
+        box.new(lastSHBar, lastSH + atr * 0.15, bar_index + 20, lastSH - atr * 0.15, border_color=color.new(color.red, 30), bgcolor=color.new(color.red, 85))
+        label.new(lastSHBar, lastSH + atr * 0.2, "POI", style=label.style_label_down, color=color.new(color.red, 20), textcolor=color.white, size=size.small)
+    if tampilAOI
+        box.new(lastSHBar, lastSH + atr * 0.6, bar_index + 20, lastSH - atr * 0.6, border_color=color.new(color.orange, 60), bgcolor=color.new(color.orange, 92))
+        label.new(lastSHBar, lastSH + atr * 0.65, "AOI", style=label.style_label_down, color=color.new(color.orange, 20), textcolor=color.white, size=size.small)
+    if tampilSNR
+        line.new(lastSHBar, lastSH, bar_index + 20, lastSH, color=color.new(color.red, 20), style=line.style_dashed)
+        label.new(bar_index + 20, lastSH, "SNR", style=label.style_label_left, color=color.new(color.red, 20), textcolor=color.white, size=size.small)
+
+if not na(pl)
+    if tampilPOI
+        box.new(lastSLBar, lastSL + atr * 0.15, bar_index + 20, lastSL - atr * 0.15, border_color=color.new(color.teal, 30), bgcolor=color.new(color.teal, 85))
+        label.new(lastSLBar, lastSL - atr * 0.2, "POI", style=label.style_label_up, color=color.new(color.teal, 20), textcolor=color.white, size=size.small)
+    if tampilAOI
+        box.new(lastSLBar, lastSL + atr * 0.6, bar_index + 20, lastSL - atr * 0.6, border_color=color.new(color.orange, 60), bgcolor=color.new(color.orange, 92))
+        label.new(lastSLBar, lastSL - atr * 0.65, "AOI", style=label.style_label_up, color=color.new(color.orange, 20), textcolor=color.white, size=size.small)
+    if tampilSNR
+        line.new(lastSLBar, lastSL, bar_index + 20, lastSL, color=color.new(color.teal, 20), style=line.style_dashed)
+        label.new(bar_index + 20, lastSL, "SNR", style=label.style_label_left, color=color.new(color.teal, 20), textcolor=color.white, size=size.small)
+
+// ===================== Komponen: FVG =====================
+bullFVG = low > high[2] and close > open
+bearFVG = high < low[2] and close < open
+if tampilFVG and bullFVG
+    box.new(bar_index - 2, low, bar_index + 20, high[2], border_color=color.new(color.teal, 40), bgcolor=color.new(color.teal, 88))
+    label.new(bar_index, low, "FVG", style=label.style_label_down, color=color.new(color.teal, 20), textcolor=color.white, size=size.small)
+if tampilFVG and bearFVG
+    box.new(bar_index - 2, low[2], bar_index + 20, high, border_color=color.new(color.red, 40), bgcolor=color.new(color.red, 88))
+    label.new(bar_index, high, "FVG", style=label.style_label_up, color=color.new(color.red, 20), textcolor=color.white, size=size.small)
+
+// ===================== Komponen: OB + OCL =====================
+dispUp = close > open and close - open > atr * 0.8
+dispDn = close < open and open - close > atr * 0.8
+if tampilOB and dispUp and close[1] < open[1]
+    box.new(bar_index - 1, high[1], bar_index + 20, low[1], border_color=color.new(color.teal, 30), bgcolor=color.new(color.teal, 85))
+    label.new(bar_index - 1, high[1], "OB", style=label.style_label_down, color=color.new(color.teal, 20), textcolor=color.white, size=size.small)
+if tampilOB and dispDn and close[1] > open[1]
+    box.new(bar_index - 1, high[1], bar_index + 20, low[1], border_color=color.new(color.red, 30), bgcolor=color.new(color.red, 85))
+    label.new(bar_index - 1, low[1], "OB", style=label.style_label_up, color=color.new(color.red, 20), textcolor=color.white, size=size.small)
+if tampilOCL and (dispUp or dispDn)
+    line.new(bar_index, open, bar_index + 20, open, color=color.new(color.blue, 20), style=line.style_dotted)
+    line.new(bar_index, close, bar_index + 20, close, color=color.new(color.blue, 20), style=line.style_dotted)
+    label.new(bar_index + 20, close, "OCL", style=label.style_label_left, color=color.new(color.blue, 20), textcolor=color.white, size=size.small)
+
+// ===================== Komponen: QM =====================
+qmSell = not na(lastSH) and not na(prevSL) and high > lastSH and close < prevSL
+qmBuy = not na(lastSL) and not na(prevSH) and low < lastSL and close > prevSH
+if tampilQM and qmSell
+    line.new(bar_index - 10, lastSH, bar_index + 20, lastSH, color=color.new(color.purple, 10), style=line.style_solid, width=2)
+    label.new(bar_index, lastSH, "QM", style=label.style_label_down, color=color.new(color.purple, 10), textcolor=color.white, size=size.small)
+if tampilQM and qmBuy
+    line.new(bar_index - 10, lastSL, bar_index + 20, lastSL, color=color.new(color.purple, 10), style=line.style_solid, width=2)
+    label.new(bar_index, lastSL, "QM", style=label.style_label_up, color=color.new(color.purple, 10), textcolor=color.white, size=size.small)
+
+// ===================== Bias HTF + tarikan likuiditas =====================
+[htfClose, htfEma] = request.security(syminfo.tickerid, htf, [close, ta.ema(close, 50)])
+biasBuy = htfClose > htfEma
+biasSell = htfClose < htfEma
+buyMode = arahInput == "Beli saja" ? true : arahInput == "Jual saja" ? false : biasBuy
+sellMode = arahInput == "Jual saja" ? true : arahInput == "Beli saja" ? false : biasSell
+targetLiq = buyMode ? lastSH : lastSL
+
+// Sweep + konfirmasi
+sweepSell = not na(lastSH) and high > lastSH and close < lastSH
+sweepBuy = not na(lastSL) and low < lastSL and close > lastSL
+var bool sweptSell = false
+var bool sweptBuy = false
+var float sweepHigh = na
+var float sweepLow = na
+if sweepSell
+    sweptSell := true
+    sweepHigh := high
+if sweepBuy
+    sweptBuy := true
+    sweepLow := low
+if not na(ph)
+    sweptSell := false
+if not na(pl)
+    sweptBuy := false
+confirmSell = sweptSell and (close < open and open - close > atr * 0.4 or close < low[1])
+confirmBuy = sweptBuy and (close > open and close - open > atr * 0.4 or close > high[1])
+
+// ===================== Gambar Setup + VA di candle terakhir =====================
+var box bxTarget = na
+var box bxRisk = na
+var box bxZone = na
+var line lnEntry = na
+var line lnSL = na
+var line lnTP1 = na
+var line lnTP2 = na
+var line lnPath = na
+var line lnVAH = na
+var line lnPOC = na
+var line lnVAL = na
+var label lb1 = na
+var label lb2 = na
+var label lb3 = na
+var label lb4 = na
+var label lb5 = na
+var label lb6 = na
+var label lbEntry = na
+var label lbSL = na
+var label lbTP1 = na
+var label lbTP2 = na
+var label lbVA = na
+var table panel = table.new(position.top_right, 2, 11, bgcolor=color.new(color.black, 20))
+
+if barstate.islast
+    box.delete(bxTarget)
+    box.delete(bxRisk)
+    box.delete(bxZone)
+    line.delete(lnEntry)
+    line.delete(lnSL)
+    line.delete(lnTP1)
+    line.delete(lnTP2)
+    line.delete(lnPath)
+    line.delete(lnVAH)
+    line.delete(lnPOC)
+    line.delete(lnVAL)
+    label.delete(lb1)
+    label.delete(lb2)
+    label.delete(lb3)
+    label.delete(lb4)
+    label.delete(lb5)
+    label.delete(lb6)
+    label.delete(lbEntry)
+    label.delete(lbSL)
+    label.delete(lbTP1)
+    label.delete(lbTP2)
+    label.delete(lbVA)
+
+    // VA: POC didekati candle volume terbesar, VAH/VAL dari rentang lookback
+    if tampilVA
+        pocPrice = close
+        maxVol = 0.0
+        rangeHigh = high
+        rangeLow = low
+        for i = 0 to vaLen - 1
+            if nz(volume[i]) > maxVol
+                maxVol := nz(volume[i])
+                pocPrice := close[i]
+            if not na(high[i])
+                rangeHigh := math.max(rangeHigh, high[i])
+                rangeLow := math.min(rangeLow, low[i])
+        vah = pocPrice + (rangeHigh - rangeLow) * 0.35
+        val = pocPrice - (rangeHigh - rangeLow) * 0.35
+        lnVAH := line.new(bar_index - vaLen, vah, bar_index + zonaKanan, vah, color=color.new(color.orange, 20), style=line.style_dashed)
+        lnPOC := line.new(bar_index - vaLen, pocPrice, bar_index + zonaKanan, pocPrice, color=color.new(color.orange, 0), width=2)
+        lnVAL := line.new(bar_index - vaLen, val, bar_index + zonaKanan, val, color=color.new(color.orange, 20), style=line.style_dashed)
+        lbVA := label.new(bar_index + zonaKanan, pocPrice, "VA POC " + str.tostring(pocPrice, format.mintick), style=label.style_label_left, color=color.new(color.orange, 10), textcolor=color.white, size=size.small)
+
+    if tampilSetup and (buyMode or sellMode) and not na(lastSH) and not na(lastSL)
+        // Zona kunci: OB terakhir, bila tidak ada pakai SNR swing
+        float zoneTop = na
+        float zoneBot = na
+        zoneName = "SNR"
+        for i = 1 to 80
+            if buyMode and close[i] < open[i] and close[i - 1] > open[i - 1] and close[i - 1] - open[i - 1] > atr * 0.8
+                zoneTop := high[i]
+                zoneBot := low[i]
+                zoneName := "OB 50%"
+                break
+            if sellMode and close[i] > open[i] and close[i - 1] < open[i - 1] and open[i - 1] - close[i - 1] > atr * 0.8
+                zoneTop := high[i]
+                zoneBot := low[i]
+                zoneName := "OB 50%"
+                break
+        if na(zoneTop)
+            zoneTop := buyMode ? lastSL + atr * 0.3 : lastSH + atr * 0.3
+            zoneBot := buyMode ? lastSL - atr * 0.3 : lastSH - atr * 0.3
+            zoneName := "SNR / POI"
+        entry = (zoneTop + zoneBot) / 2
+        ce = zoneBot + (zoneTop - zoneBot) * 0.475
+        entry := ce
+        slRaw = buyMode ? math.min(zoneBot, nz(sweepLow, zoneBot)) - atr * 0.2 : math.max(zoneTop, nz(sweepHigh, zoneTop)) + atr * 0.2
+        risk = math.max(math.abs(entry - slRaw), atr * 0.9)
+        sl = buyMode ? entry - risk : entry + risk
+        tp1 = buyMode ? entry + risk * rr1 : entry - risk * rr1
+        tp2 = buyMode ? entry + risk * rr2 : entry - risk * rr2
+        rangeMid = not na(lastSH) and not na(lastSL) ? (lastSH + lastSL) / 2 : close
+        fresh = buyMode ? close > zoneBot : close < zoneTop
+        discountOk = buyMode ? entry <= rangeMid : entry >= rangeMid
+        swept = buyMode ? sweptBuy : sweptSell
+        confirmed = buyMode ? confirmBuy : confirmSell
+        score = (biasBuy or biasSell ? 1 : 0) + (not na(targetLiq) ? 1 : 0) + (fresh ? 1 : 0) + 1 + (swept ? 1 : 0) + (confirmed ? 1 : 0) + (discountOk ? 1 : 0) + (rr1 >= 1.5 ? 1 : 0)
+        dirTxt = buyMode ? "BUY" : "SELL"
+        colDir = buyMode ? color.teal : color.red
+        x1 = bar_index - 5
+        x2 = bar_index + zonaKanan
+        bxTarget := box.new(x1, math.max(entry, tp2), x2, math.min(entry, tp2), border_color=color.new(color.teal, 40), bgcolor=color.new(color.teal, 82))
+        bxRisk := box.new(x1, math.max(entry, sl), x2, math.min(entry, sl), border_color=color.new(color.red, 40), bgcolor=color.new(color.red, 82))
+        bxZone := box.new(x1, zoneTop, x2, zoneBot, border_color=color.new(color.yellow, 30), bgcolor=color.new(color.yellow, 90))
+        lnEntry := line.new(x1, entry, x2, entry, color=color.new(color.blue, 10), style=line.style_dotted)
+        lnSL := line.new(x1, sl, x2, sl, color=color.new(color.red, 10), style=line.style_dotted)
+        lnTP1 := line.new(x1, tp1, x2, tp1, color=color.new(color.teal, 10), style=line.style_dotted)
+        lnTP2 := line.new(x1, tp2, x2, tp2, color=color.new(color.teal, 10), style=line.style_dotted)
+        lnPath := line.new(bar_index, entry, x2, tp2, color=color.new(color.gray, 20), style=line.style_dashed)
+        if tampilLabel
+            lb1 := label.new(x1, entry, "1 Bias HTF " + (buyMode ? "naik" : "turun"), style=label.style_label_right, color=colDir, textcolor=color.white, size=size.small)
+            lb2 := label.new(x2, nz(targetLiq, tp2), "2 Tarikan " + str.tostring(nz(targetLiq, tp2), format.mintick), style=label.style_label_left, color=colDir, textcolor=color.white, size=size.small)
+            lb3 := label.new(x1, zoneTop, "3 " + zoneName + " / POI / AOI", style=label.style_label_right, color=color.new(color.yellow, 10), textcolor=color.black, size=size.small)
+            lb4 := label.new(bar_index, buyMode ? low : high, swept ? "4 Sweep SWEPT" : "4 Sweep belum", style=buyMode ? label.style_label_up : label.style_label_down, color=color.new(color.orange, 10), textcolor=color.white, size=size.small)
+            lb5 := label.new(bar_index, close, confirmed ? "5 Konfirmasi" : "5 Konfirmasi belum", style=label.style_label_left, color=color.new(color.purple, 10), textcolor=color.white, size=size.small)
+            lb6 := label.new(x1, entry, "6 Entry retest " + dirTxt + " skor " + str.tostring(score) + "/8", style=label.style_label_right, color=colDir, textcolor=color.white, size=size.small)
+            lbEntry := label.new(x2, entry, "Entry " + str.tostring(entry, format.mintick), style=label.style_label_left, color=color.blue, textcolor=color.white, size=size.small)
+            lbSL := label.new(x2, sl, "SL " + str.tostring(sl, format.mintick), style=label.style_label_left, color=color.red, textcolor=color.white, size=size.small)
+            lbTP1 := label.new(x2, tp1, "TP1 " + str.tostring(tp1, format.mintick), style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.small)
+            lbTP2 := label.new(x2, tp2, "TP2 " + str.tostring(tp2, format.mintick), style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.small)
+        if tampilPanel
+            table.cell(panel, 0, 0, "Setup", text_color=color.white)
+            table.cell(panel, 1, 0, dirTxt + " " + str.tostring(score) + "/8", text_color=color.white)
+            table.cell(panel, 0, 1, "1 Bias HTF", text_color=color.white)
+            table.cell(panel, 1, 1, buyMode ? "naik" : "turun", text_color=color.white)
+            table.cell(panel, 0, 2, "2 Tarikan", text_color=color.white)
+            table.cell(panel, 1, 2, str.tostring(nz(targetLiq, tp2), format.mintick), text_color=color.white)
+            table.cell(panel, 0, 3, "3 Zona", text_color=color.white)
+            table.cell(panel, 1, 3, zoneName, text_color=color.white)
+            table.cell(panel, 0, 4, "4 Sweep", text_color=color.white)
+            table.cell(panel, 1, 4, swept ? "SWEPT" : "belum", text_color=color.white)
+            table.cell(panel, 0, 5, "5 Konfirmasi", text_color=color.white)
+            table.cell(panel, 1, 5, confirmed ? "ya" : "belum", text_color=color.white)
+            table.cell(panel, 0, 6, "Entry", text_color=color.white)
+            table.cell(panel, 1, 6, str.tostring(entry, format.mintick), text_color=color.white)
+            table.cell(panel, 0, 7, "SL", text_color=color.white)
+            table.cell(panel, 1, 7, str.tostring(sl, format.mintick), text_color=color.white)
+            table.cell(panel, 0, 8, "TP1", text_color=color.white)
+            table.cell(panel, 1, 8, str.tostring(tp1, format.mintick), text_color=color.white)
+            table.cell(panel, 0, 9, "TP2", text_color=color.white)
+            table.cell(panel, 1, 9, str.tostring(tp2, format.mintick), text_color=color.white)
+            table.cell(panel, 0, 10, "Catatan", text_color=color.white)
+            table.cell(panel, 1, 10, "analisis saja", text_color=color.white)
