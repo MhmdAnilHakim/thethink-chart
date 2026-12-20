@@ -1327,8 +1327,10 @@ document.addEventListener('DOMContentLoaded',()=>{
   <div class="grup-timeframe">RENTANG</div>
   <div class="baris-timeframe" id="rentang-chart"></div>
   <p class="sub" style="padding:6px 10px">Bintang = tampil di bilah
-  bawah. Timeframe gabungan dilabeli sumbernya; detik dibangun dari
-  tick sejak halaman dibuka (riwayat detik belum tersedia).</p>
+  bawah. Semakin kecil timeframe semakin banyak candle: 5dtk
+  maks 6000 berjenjang turun sampai 1M maks 240. Timeframe
+  gabungan dilabeli sumbernya; detik dibangun dari tick sejak
+  halaman dibuka (riwayat detik belum tersedia).</p>
 </div>
 <!-- menu tata letak tersimpan per pengguna -->
 <div class="menu-melayang" id="menu-layout" hidden style="left:220px">
@@ -1647,6 +1649,28 @@ const TIMEFRAME=[
 const TF_PETA=Object.fromEntries(TIMEFRAME.map(t=>[t[0],
  {label:t[1],grup:t[2],binance:t[3],dasar:t[4]}]));
 function tfNama(kode){return TF_PETA[kode]?TF_PETA[kode].label:kode;}
+// Keputusan THETHINK 2026-12-20: semakin kecil timeframe semakin
+// banyak candle, berjenjang turun ketat sampai 1M paling sedikit.
+// Sama persis dengan CANDLE_JUMLAH di server.
+const JUMLAH_CANDLE_TF={S5:6000,S10:5500,S15:5000,S30:4500,
+ M1:4000,M2:3600,M3:3300,M5:3000,M10:2700,M15:2400,M30:2100,
+ M45:1900,H1:1700,H2:1500,H3:1350,H4:1200,H6:1050,H8:900,
+ H12:750,D1:600,W1:400,MN1:240};
+function jumlahCandleTf(kode){
+ if(JUMLAH_CANDLE_TF[kode])return JUMLAH_CANDLE_TF[kode];
+ // Timeframe khusus: jenjang mengikuti durasinya di antara
+ // timeframe baku terdekat.
+ const menit=(TF_MS[kode]||300000)/60000;
+ const urut=Object.keys(JUMLAH_CANDLE_TF)
+  .filter(k=>TF_MS[k]).sort((a,b)=>TF_MS[a]-TF_MS[b]);
+ for(const k of urut)if(menit*60000<=TF_MS[k])
+  return JUMLAH_CANDLE_TF[k];
+ return 240;
+}
+function labelJumlahCandle(kode,jumlah){
+ return jumlah.toLocaleString('id-ID')+' candle (jenjang maks '+
+  jumlahCandleTf(kode).toLocaleString('id-ID')+')';
+}
 let tfFavorit=['M1','M5','M15','H1','H4','D1'];
 function kunciTf(){return 'timeframe-produk-'+indPengguna;}
 function muatTimeframePengguna(){
@@ -2038,7 +2062,9 @@ function perbaruiLabelSumber(){
      terhubungExness?
       'WebSocket Exness akun Anda — menunggu tick pertama':
      (candles.length&&sumberCandle==='tick')?
-      'Candle '+tfNama(tfLabel)+' diisi harga terakhir tiap detik':
+      'Candle '+tfNama(tfLabel)+' diisi harga terakhir tiap detik'+
+       ' · tampung jenjang maks '+jumlahCandleTf(tfLabel)+
+       ' candle, bertambah sejak halaman dibuka':
      (candles.length&&sumberCandle==='publik')?
       ((labelSumberCandle||'Candle publik berlabel')+
        ' — sambungkan kunci Exness untuk harga akun Anda'):
@@ -2109,7 +2135,7 @@ function dengarTick(){
           k={t:Math.floor(waktuTick/langkah)*langkah,o:t.bid,h:t.bid,
              l:t.bid,c:t.bid,v:0};
           candles.push(k);
-          if(candles.length>1100)candles.shift();
+          if(candles.length>jumlahCandleTf(tfLabel))candles.shift();
         }else{k.c=t.bid;k.h=Math.max(k.h,t.bid);
           k.l=Math.min(k.l,t.bid);}
         jadwalGambar();}}
@@ -2166,7 +2192,7 @@ function catatTickDetik(harga){
   let k=candles[candles.length-1];
   if(!k||k.t!==awal){
     k={t:awal,o:harga,h:harga,l:harga,c:harga,v:0};
-    candles.push(k);if(candles.length>1100)candles.shift();
+    candles.push(k);if(candles.length>jumlahCandleTf(tfLabel))candles.shift();
     // Isi Analisis detik ikut hidup: hitungan candle naik dan
     // analisis muncul sendiri begitu cukup 30 candle.
     if(typeof tabBawahAktif!=='undefined'&&
@@ -2821,7 +2847,9 @@ async function muatRiwayat(percobaan){
       'Candle '+tfNama(tfLabel)+' diisi harga terakhir tiap detik '+
       '(tick Exness akun Anda, atau harga publik berlabel bila '+
       'belum tersambung); isian awal datar dari harga terakhir, '+
-      'bukan riwayat tick — riwayat detik belum tersedia';
+      'bukan riwayat tick — riwayat detik belum tersedia · '+
+      'tampung jenjang maks '+jumlahCandleTf(tfLabel)+
+      ' candle, bertambah sejak halaman dibuka';
     mulaiCandleDetik();
     gambar();gambarLegenda();
     const wadahDetik=document.getElementById('setup');
@@ -2860,7 +2888,8 @@ async function muatRiwayat(percobaan){
       daftar=gabungCandlePublik(daftar,tfMintaLabel);
     return {daftar:daftar,
       label:(d.sumber||'Candle publik Binance')+' · '+
-       tfNama(tfMintaLabel)};
+       tfNama(tfMintaLabel)+' · '+
+       labelJumlahCandle(tfMintaLabel,daftar.length)};
   }
   // Cadangan publik 300 candle jalan PARALEL dengan Exness: chart
   // awal tidak menunggu Exness lambat/502 sampai ~1 menit. Bila
@@ -2868,7 +2897,7 @@ async function muatRiwayat(percobaan){
   // Exness"; candle Exness menggantikannya begitu tiba.
   const janjiPublik=((PUBLIK_BINANCE[pairAktif]||
     PUBLIK_YAHOO_HALAMAN.includes(pairAktif))&&
-    TF_PETA[tfLabel].binance)?ambilPublik(1000).then(hasil=>{
+    TF_PETA[tfLabel].binance)?ambilPublik(jumlahCandleTf(tfLabel)).then(hasil=>{
       if(ke===muatKe&&!exnessSelesai){
         cadanganTampil=true;
         tampilCandleBaru(hasil.daftar,'publik',
@@ -2882,7 +2911,9 @@ async function muatRiwayat(percobaan){
   if(CANDLE_EXNESS.includes(pairAktif)){
     try{
       const r=await fetch('/api/candle?instrumen='+
-        encodeURIComponent(pairAktif)+'&tf='+tfMinta+'&limit=1000');
+        encodeURIComponent(pairAktif)+'&tf='+tfMinta+'&limit='+
+        (tfMinta===tfLabel?jumlahCandleTf(tfLabel)
+         :jumlahCandleTf(tfMinta)));
       const d=await r.json().catch(()=>({}));
       if(ke!==muatKe)return;
       if(r.ok&&Array.isArray(d.candles)&&d.candles.length){
@@ -2892,6 +2923,7 @@ async function muatRiwayat(percobaan){
         if(tfMinta!==tfLabel)daftar=gabungCandlePublik(daftar,tfLabel);
         tampilCandleBaru(daftar,'exness',
           (d.sumber||'Candle Exness akun Anda')+' · '+tfNama(tfLabel)+
+          ' · '+labelJumlahCandle(tfLabel,daftar.length)+
           (d.cache?' · cache singkat':''));
         return;
       }
@@ -2915,11 +2947,33 @@ async function muatRiwayat(percobaan){
   if(simbol){
     // Cadangan terakhir: Binance langsung dari browser.
     try{
-      const r=await fetch('https://api.binance.com/api/v3/klines?symbol='+
-        simbol.toUpperCase()+'&interval='+tfInterval+'&limit=1000');
-      const d=await r.json().catch(()=>null);
-      if(ke!==muatKe)return;
-      if(!r.ok||!Array.isArray(d)||!d.length){
+      // Binance langsung maks 1000/permintaan: ambil bertahap
+      // mundur (endTime) sampai target jenjang tercapai/habis.
+      const rasioLangsung=(TF_PETA[tfLabel].dasar&&
+        TF_MS[TF_PETA[tfLabel].dasar])?Math.max(1,Math.round(
+        TF_MS[tfLabel]/TF_MS[TF_PETA[tfLabel].dasar])):1;
+      const targetLangsung=jumlahCandleTf(tfLabel)*rasioLangsung+
+        rasioLangsung;
+      const perWaktuLangsung={};let akhirLangsung=null,r=null,d=null;
+      while(Object.keys(perWaktuLangsung).length<targetLangsung){
+        const ambilL=Math.min(1000,targetLangsung-
+          Object.keys(perWaktuLangsung).length+(akhirLangsung?1:0));
+        r=await fetch('https://api.binance.com/api/v3/klines?symbol='+
+          simbol.toUpperCase()+'&interval='+tfInterval+'&limit='+
+          ambilL+(akhirLangsung?'&endTime='+akhirLangsung:''));
+        d=await r.json().catch(()=>null);
+        if(ke!==muatKe)return;
+        if(!r.ok||!Array.isArray(d)||!d.length)break;
+        let baruL=0;
+        for(const c of d){if(!perWaktuLangsung[c[0]])baruL++;
+          perWaktuLangsung[c[0]]=c;}
+        if(!baruL||d.length<ambilL)break;
+        akhirLangsung=Math.min(...Object.keys(perWaktuLangsung)
+          .map(Number))-1;
+      }
+      d=Object.keys(perWaktuLangsung).sort((a,b)=>a-b)
+        .map(k=>perWaktuLangsung[k]);
+      if(!d.length){
         // Cadangan publik ditolak (mis. HTTP 451): galat jujur,
         // bukan Memuat berputar tanpa akhir.
         galatExness=(galatExness?galatExness+'; ':'')+
@@ -2934,7 +2988,8 @@ async function muatRiwayat(percobaan){
       sumberCandle='publik';
       document.getElementById('sumber').textContent=
         (pairAktif==='XAUUSD'?'Candle publik Binance PAXG (proksi emas)'
-          :'Candle publik Binance')+
+          :'Candle publik Binance')+' · '+tfNama(tfLabel)+' · '+
+        labelJumlahCandle(tfLabel,candles.length)+
         (galatExness?' — Exness: '+galatExness:'');
       cacheCandleHalaman[pairAktif+'|'+tfLabel]={
         candles:candles.map(c=>Object.assign({},c)),
@@ -7781,7 +7836,8 @@ async function pasangBanding(sym){
  try{
   if(CANDLE_EXNESS.includes(sym)){
    const r=await fetch('/api/candle?instrumen='+sym+'&tf='+
-    (tfLabel.startsWith('X')?'M5':tfLabel)+'&limit=1000');
+    (tfLabel.startsWith('X')?'M5':tfLabel)+'&limit='+
+    jumlahCandleTf(tfLabel.startsWith('X')?'M5':tfLabel));
    const d=await r.json().catch(()=>({}));
    if(r.ok&&Array.isArray(d.candles))cs=d.candles;
   }
@@ -7790,7 +7846,8 @@ async function pasangBanding(sym){
    const tfB=tfLabel.startsWith('S')||tfLabel.startsWith('X')?
     'M5':tfLabel;
    const r=await fetch('/api/candle-publik?instrumen='+
-    encodeURIComponent(sym)+'&tf='+tfB+'&limit=1000');
+    encodeURIComponent(sym)+'&tf='+tfB+'&limit='+
+    jumlahCandleTf(tfB));
    const d=await r.json().catch(()=>({}));
    if(r.ok&&Array.isArray(d.candles))
     cs=d.candles.map(c=>({t:+c.t,o:+c.o,h:+c.h,l:+c.l,
@@ -9735,7 +9792,8 @@ async function muatCandleSelKisi(i){
  try{
   if(CANDLE_EXNESS.includes(sel.sym)&&!sel.tf.startsWith('S')){
    const r=await fetch('/api/candle?instrumen='+
-    encodeURIComponent(sel.sym)+'&tf='+sel.tf+'&limit=500');
+    encodeURIComponent(sel.sym)+'&tf='+sel.tf+'&limit='+
+    Math.min(500,jumlahCandleTf(sel.tf)));
    const d=await r.json().catch(()=>({}));
    if(r.ok&&Array.isArray(d.candles)&&d.candles.length){
     cs=d.candles.map(c=>({t:+c.t,o:+c.o,h:+c.h,l:+c.l,
@@ -11276,7 +11334,9 @@ async function pindaiPine(){
   if(!cs.length){
    try{
     const r=await fetch('/api/candle?instrumen='+sym+'&tf='+
-     (tfLabel.startsWith('X')?'M5':tfLabel)+'&limit=300');
+     (tfLabel.startsWith('X')?'M5':tfLabel)+'&limit='+
+     Math.min(300,jumlahCandleTf(
+      tfLabel.startsWith('X')?'M5':tfLabel)));
     const d=await r.json().catch(()=>({}));
     if(r.ok&&Array.isArray(d.candles))cs=d.candles;
    }catch(e){}
