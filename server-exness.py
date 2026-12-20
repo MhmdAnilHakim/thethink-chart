@@ -46,6 +46,7 @@ import base64
 import datetime
 import urllib.error
 import collections
+import concurrent.futures
 import email.utils
 import html as html_mod
 import xml.etree.ElementTree as ET
@@ -176,6 +177,18 @@ CANDLE_TF = {"S5": 0, "S10": 0, "S15": 0, "S30": 0,
 CANDLE_DASAR = {"M2": "M1", "M3": "M1", "M10": "M5", "M30": "M15",
                 "M45": "M15", "H2": "H1", "H3": "H1", "H6": "H1",
                 "H8": "H4", "H12": "H4", "W1": "D1", "MN1": "D1"}
+# Keputusan THETHINK 2026-12-20: semakin kecil timeframe semakin
+# banyak candle, berjenjang turun ketat sampai MN1 paling sedikit.
+# Detik dibangun halaman dari tick (batas tampungnya di halaman);
+# angka server ini batas jenjang yang sama untuk label/validasi.
+# Riwayat Exness diambil bertahap maks 1000 candle per permintaan.
+CANDLE_JUMLAH = {
+    "S5": 6000, "S10": 5500, "S15": 5000, "S30": 4500,
+    "M1": 4000, "M2": 3600, "M3": 3300, "M5": 3000,
+    "M10": 2700, "M15": 2400, "M30": 2100, "M45": 1900,
+    "H1": 1700, "H2": 1500, "H3": 1350, "H4": 1200,
+    "H6": 1050, "H8": 900, "H12": 750,
+    "D1": 600, "W1": 400, "MN1": 240}
 CANDLE_CACHE_TTL = {tf: min(300, max(15, menit // 2))
                     for tf, menit in CANDLE_TF.items()}
 CACHE_CANDLE = {}       # (nama, instrumen, tf, limit) -> (waktu, hasil)
@@ -945,9 +958,13 @@ def _access_point_pengguna(nama, cfg, api_key, private_key):
 
 
 def _ambil_candle_mentah(api_key, private_key, ap, nomor_akun,
-                         instrumen, tf, limit):
-    sekarang = datetime.datetime.now(
-        datetime.timezone.utc).replace(microsecond=0)
+                         instrumen, tf, limit, sebelum_ms=None):
+    if sebelum_ms:
+        sekarang = datetime.datetime.fromtimestamp(
+            sebelum_ms / 1000, datetime.timezone.utc)
+    else:
+        sekarang = datetime.datetime.now(datetime.timezone.utc)
+    sekarang = sekarang.replace(microsecond=0)
     query = urllib.parse.urlencode({
         "instrument": instrumen, "price_type": "both",
         "timeframe": tf,
@@ -971,6 +988,50 @@ def _ambil_candle_mentah(api_key, private_key, ap, nomor_akun,
             continue
     hasil.sort(key=lambda c: c["t"])
     return hasil
+
+
+def _ambil_candle_banyak(api_key, private_key, ap, nomor_akun,
+                         instrumen, tf, jumlah):
+    """Riwayat lebih panjang dari batas 1000/permintaan Exness.
+
+    Jendela waktu diperkirakan dari durasi timeframe lalu diambil
+    paralel terbatas (maks 4) dan digabung tanpa duplikat; bila
+    celah pasar membuat hasil masih kurang, lanjutkan berurutan
+    dari candle tertua. Cache pemanggil menahan beban berulang."""
+    jumlah = max(1, int(jumlah))
+    if jumlah <= 1000:
+        return _ambil_candle_mentah(
+            api_key, private_key, ap, nomor_akun, instrumen, tf,
+            jumlah)[-jumlah:]
+    potongan = (jumlah + 999) // 1000
+    langkah_ms = max(1, CANDLE_TF[tf]) * 60000
+    kini_ms = int(time.time() * 1000)
+    def ambil_potongan(i):
+        sebelum = None if i == 0 else kini_ms - i * 1000 * langkah_ms
+        return _ambil_candle_mentah(
+            api_key, private_key, ap, nomor_akun, instrumen, tf,
+            min(1000, jumlah - i * 1000), sebelum)
+    per_waktu = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as kolam:
+        for daftar in kolam.map(ambil_potongan, range(potongan)):
+            for c in daftar:
+                per_waktu[c["t"]] = c
+    # Celah akhir pekan/libur: jendela perkiraan bisa tumpang tindih
+    # dan hasil unik kurang dari target. Kejar dari yang tertua,
+    # terbatas, berhenti bila tidak ada candle baru (riwayat habis).
+    for _ in range(potongan + 2):
+        if len(per_waktu) >= jumlah or not per_waktu:
+            break
+        tertua = min(per_waktu)
+        daftar = _ambil_candle_mentah(
+            api_key, private_key, ap, nomor_akun, instrumen, tf,
+            min(1000, jumlah - len(per_waktu) + 1), tertua)
+        baru = [c for c in daftar if c["t"] not in per_waktu]
+        if not baru:
+            break
+        for c in baru:
+            per_waktu[c["t"]] = c
+    return [per_waktu[t] for t in sorted(per_waktu)][-jumlah:]
 
 
 def _gabung_harian(candles_h4):
@@ -1035,6 +1096,7 @@ def _gabung_candle(candles, tf):
 def ambil_candle_pengguna(nama, instrumen, tf, limit):
     """Candle Exness milik pengguna sesi sendiri. Kunci didekripsi
     hanya di server dan tidak pernah keluar ke halaman."""
+    limit = max(1, min(int(limit), CANDLE_JUMLAH[tf]))
     kunci_cache = (nama, instrumen, tf, limit)
     with KUNCI_CANDLE:
         tersimpan = CACHE_CANDLE.get(kunci_cache)
@@ -1087,39 +1149,44 @@ def ambil_candle_pengguna(nama, instrumen, tf, limit):
         with KUNCI_CANDLE:
             tersimpan_h = CACHE_HARIAN.get(kunci_h)
             if tersimpan_h and time.time() - tersimpan_h[0] < 300 and \
-                    len(tersimpan_h[1]) >= min(jumlah, 100):
+                    (len(tersimpan_h[1]) >= jumlah or
+                     (len(tersimpan_h) > 3 and
+                      tersimpan_h[3] >= jumlah)):
                 return tersimpan_h[1][-jumlah:], tersimpan_h[2]
         ambil = max(jumlah, 100)
         try:
-            harian = _ambil_candle_mentah(
+            harian = _ambil_candle_banyak(
                 api_key, private_key, ap, cfg["nomor_akun"],
                 instrumen, "D1", ambil)
             if harian:
                 with KUNCI_CANDLE:
-                    CACHE_HARIAN[kunci_h] = (time.time(), harian, False)
+                    CACHE_HARIAN[kunci_h] = (
+                        time.time(), harian, False, ambil)
                 return harian[-jumlah:], False
         except GalatCandle as e:
             print(f"candle harian langsung {instrumen} gagal: {e}",
                   flush=True)
-        gabung = _gabung_harian(_ambil_candle_mentah(
+        gabung = _gabung_harian(_ambil_candle_banyak(
             api_key, private_key, ap, cfg["nomor_akun"],
-            instrumen, "H4", min(1000, ambil * 6)))
+            instrumen, "H4", ambil * 6))
         with KUNCI_CANDLE:
-            CACHE_HARIAN[kunci_h] = (time.time(), gabung, True)
+            CACHE_HARIAN[kunci_h] = (time.time(), gabung, True, ambil)
         return gabung[-jumlah:], True
 
     if tf in CANDLE_DASAR:
-        # Timeframe gabungan: ambil candle dasar secukupnya (dibatasi
-        # 1000 per permintaan Exness), gabung, labeli apa adanya.
+        # Timeframe gabungan: candle dasar diambil bertahap
+        # secukupnya untuk target jenjang, lalu digabung apa adanya.
         dasar = CANDLE_DASAR[tf]
-        rasio = max(1, CANDLE_TF[tf] // CANDLE_TF[dasar])
+        # W1/MN1 kalender: seminggu 7 hari, sebulan sampai 31 hari.
+        rasio = {"W1": 7, "MN1": 31}.get(
+            tf, max(1, CANDLE_TF[tf] // CANDLE_TF[dasar]))
         if dasar == "D1":
-            mentah, dari_h4 = ambil_harian(min(1000, limit * rasio))
+            mentah, dari_h4 = ambil_harian(limit * rasio + rasio)
             asal = "H4" if dari_h4 else "D1"
         else:
-            mentah = _ambil_candle_mentah(
+            mentah = _ambil_candle_banyak(
                 api_key, private_key, ap, cfg["nomor_akun"],
-                instrumen, dasar, min(1000, limit * rasio))
+                instrumen, dasar, limit * rasio + rasio)
             asal = dasar
         candles = _gabung_candle(mentah, tf)[-limit:]
         sumber = (f"Candle Exness akun Anda "
@@ -1129,13 +1196,15 @@ def ambil_candle_pengguna(nama, instrumen, tf, limit):
         if dari_h4:
             sumber = "Candle Exness akun Anda (harian digabung dari H4)"
     else:
-        candles = _ambil_candle_mentah(
+        candles = _ambil_candle_banyak(
             api_key, private_key, ap, cfg["nomor_akun"],
             instrumen, tf, limit)
     if not candles:
         raise GalatCandle(
             f"belum ada candle {instrumen} {tf} dari Exness akun Anda")
     hasil = {"instrumen": instrumen, "tf": tf, "sumber": sumber,
+             "jumlah": len(candles), "jumlah_diminta": limit,
+             "batas_jenjang": CANDLE_JUMLAH[tf],
              "candles": candles}
     with KUNCI_CANDLE:
         CACHE_CANDLE[kunci_cache] = (time.time(), hasil)
@@ -1728,6 +1797,7 @@ def ambil_candle_publik(instrumen, tf, limit=1000):
     browser pengguna tidak lagi menembak Binance langsung (bisa
     ditolak 451 di wilayah pengguna). XAUUSD = PAXG proksi emas.
     """
+    limit = max(1, min(int(limit), CANDLE_JUMLAH[tf]))
     kunci = (instrumen, tf, limit)
     kini = time.time()
     with KUNCI_CANDLE:
@@ -1740,14 +1810,43 @@ def ambil_candle_publik(instrumen, tf, limit=1000):
         try:
             simbol = PUBLIK_BINANCE[instrumen]
             interval = PUBLIK_INTERVAL[tf]
-            data = _ambil_json_publik(
-                "https://api.binance.com/api/v3/klines?symbol=" + simbol +
-                "&interval=" + interval + "&limit=" + str(limit))
-            if isinstance(data, list) and data:
-                candles = [{"t": int(c[0]), "o": float(c[1]),
-                            "h": float(c[2]), "l": float(c[3]),
-                            "c": float(c[4]), "v": float(c[5])}
-                           for c in data]
+            menit_dasar = {"1m": 1, "3m": 3, "5m": 5, "15m": 15,
+                           "30m": 30, "1h": 60, "2h": 120,
+                           "4h": 240, "6h": 360, "8h": 480,
+                           "12h": 720, "1d": 1440, "1w": 10080,
+                           "1M": 43200}[interval]
+            rasio_publik = max(1, CANDLE_TF[tf] // menit_dasar)
+            target_dasar = limit * rasio_publik + rasio_publik
+            # Binance maks 1000/permintaan: ambil bertahap mundur
+            # dengan endTime sampai target jenjang tercapai/habis.
+            per_waktu = {}
+            akhir = None
+            while len(per_waktu) < target_dasar:
+                ambil = min(1000, target_dasar - len(per_waktu) +
+                            (1 if akhir else 0))
+                alamat = ("https://api.binance.com/api/v3/klines?symbol=" +
+                          simbol + "&interval=" + interval +
+                          "&limit=" + str(ambil))
+                if akhir:
+                    alamat += "&endTime=" + str(akhir)
+                data = _ambil_json_publik(alamat)
+                if not isinstance(data, list) or not data:
+                    break
+                baru = 0
+                for c in data:
+                    t = int(c[0])
+                    if t not in per_waktu:
+                        baru += 1
+                    per_waktu[t] = {"t": t, "o": float(c[1]),
+                                    "h": float(c[2]), "l": float(c[3]),
+                                    "c": float(c[4]), "v": float(c[5])}
+                if not baru or len(data) < ambil:
+                    break
+                akhir = min(per_waktu) - 1
+            if per_waktu:
+                mentah = [per_waktu[t] for t in sorted(per_waktu)]
+                candles = (_gabung_candle(mentah, tf)
+                           if rasio_publik > 1 else mentah)[-limit:]
                 sumber = ("Candle publik Binance PAXG (proksi emas)"
                           if instrumen == "XAUUSD"
                           else "Candle publik Binance")
@@ -1763,8 +1862,8 @@ def ambil_candle_publik(instrumen, tf, limit=1000):
                       "H12": "1d", "D1": "1d", "W1": "1wk",
                       "MN1": "1mo"}.get(tf, "5m")
         rentang_y = ("5d" if interval_y in ("1m", "2m") else
-                     "1mo" if interval_y in ("5m", "15m", "30m") else
-                     "3mo" if interval_y == "60m" else "2y")
+                     "3mo" if interval_y in ("5m", "15m", "30m") else
+                     "2y" if interval_y == "60m" else "10y")
         data = _ambil_json_publik(
             "https://query1.finance.yahoo.com/v8/finance/chart/" +
             urllib.parse.quote(PUBLIK_YAHOO[instrumen], safe="") +
@@ -1781,6 +1880,15 @@ def ambil_candle_publik(instrumen, tf, limit=1000):
             candles.append({"t": int(t) * 1000, "o": float(o),
                             "h": float(h), "l": float(l),
                             "c": float(c), "v": float(v)})
+        # Interval Yahoo tidak selalu sama dengan timeframe diminta:
+        # gabung ke timeframe tujuan bila dasarnya lebih kecil;
+        # bila dasarnya lebih besar jumlah apa adanya (label sumber
+        # dan jumlah di respons tetap jujur).
+        menit_y = {"1m": 1, "2m": 2, "5m": 5, "15m": 15,
+                   "30m": 30, "60m": 60, "1d": 1440,
+                   "1wk": 10080, "1mo": 43200}[interval_y]
+        if menit_y < CANDLE_TF[tf]:
+            candles = _gabung_candle(candles, tf)
         candles = candles[-limit:]
         sumber = ("Candle publik Yahoo Finance tertunda "
                   "(futures emas GC=F)" if instrumen == "XAUUSD" else
@@ -1788,6 +1896,8 @@ def ambil_candle_publik(instrumen, tf, limit=1000):
     if not candles:
         raise ValueError("candle publik kosong")
     hasil = {"candles": candles, "instrumen": instrumen, "tf": tf,
+             "jumlah": len(candles), "jumlah_diminta": limit,
+             "batas_jenjang": CANDLE_JUMLAH[tf],
              "sumber": sumber}
     with KUNCI_CANDLE:
         CACHE_PUBLIK[kunci] = (kini, hasil)
@@ -2135,7 +2245,7 @@ class Penangan(BaseHTTPRequestHandler):
                 urllib.parse.urlparse(self.path).query)
             instrumen = (q.get("instrumen") or [""])[0]
             tf = (q.get("tf") or [""])[0]
-            limit_teks = (q.get("limit") or ["1000"])[0]
+            limit_teks = (q.get("limit") or [str(CANDLE_JUMLAH.get(tf, 1000))])[0]
             if not INSTRUMEN_OK.fullmatch(instrumen) or \
                     instrumen not in CANDLE_INSTRUMEN:
                 galat_candle(
@@ -2154,9 +2264,11 @@ class Penangan(BaseHTTPRequestHandler):
                     "halaman membangunnya dari tick sejak dibuka",
                     409, "not_available")
                 return
-            if not re.fullmatch(r"[0-9]{1,4}", limit_teks) or \
-                    not 1 <= int(limit_teks) <= 1000:
-                galat_candle("limit harus 1-1000", 400)
+            if not re.fullmatch(r"[0-9]{1,5}", limit_teks) or \
+                    not 1 <= int(limit_teks) <= CANDLE_JUMLAH[tf]:
+                galat_candle(
+                    f"limit harus 1-{CANDLE_JUMLAH[tf]} untuk {tf}",
+                    400)
                 return
             try:
                 hasil, dari_cache = ambil_candle_pengguna(
@@ -2183,12 +2295,12 @@ class Penangan(BaseHTTPRequestHandler):
                 urllib.parse.urlparse(self.path).query)
             instrumen = (q.get("instrumen") or [""])[0]
             tf = (q.get("tf") or [""])[0]
-            limit_teks = (q.get("limit") or ["1000"])[0]
+            limit_teks = (q.get("limit") or [str(CANDLE_JUMLAH.get(tf, 1000))])[0]
             if (instrumen not in PUBLIK_BINANCE and
                     instrumen not in PUBLIK_YAHOO) or \
                     tf not in PUBLIK_INTERVAL or \
-                    not re.fullmatch(r"[0-9]{1,4}", limit_teks) or \
-                    not 1 <= int(limit_teks) <= 1000:
+                    not re.fullmatch(r"[0-9]{1,5}", limit_teks) or \
+                    not 1 <= int(limit_teks) <= CANDLE_JUMLAH[tf]:
                 self.kirim_json(
                     {"galat": "candle publik belum tersedia untuk "
                               "instrumen/timeframe ini"}, 400)
