@@ -91,27 +91,43 @@ tt_msnr = input.bool(true, "The-Think: MSNR + singkatan + konsep", group="The-Th
 tt_execution = input.bool(true, "The-Think: Execution + Advanced Narrative", group="The-Think")
 
 atr = math.sum(high - low, 14) / 14
-// MAPPING 2026-12-20 12:08 WIB: label menumpuk di satu level
-// jauh dari harga. Hanya garis/zona dekat harga kini yang
-// digambar, label di garisnya sendiri, anti-tumpuk geser
-// vertikal menjauhi harga sampai tidak bertabrakan.
-jarakMaksMapping = math.max(atr * 6, math.abs(close) * 0.0025)
+// MAPPING 2026-12-20 12:16 WIB: label menyebar bertumpuk
+// vertikal jauh dari garisnya. Label menempel persis di
+// garis/zonanya, TIDAK digeser. Bertabrakan di level yang
+// sama digabung jadi satu label; bertabrakan beda level,
+// yang datang belakangan (kurang penting) disembunyikan.
+// Garis hanya yang dekat harga kini.
+jarakMaksMapping = math.max(atr * 3.5, math.abs(close) * 0.0015)
 var float[] labelTerpasangY = array.new_float()
+var int[] labelTerpasangX = array.new_int()
+var label[] labelTerpasangObj = array.new_label()
+var string[] labelTerpasangTeks = array.new_string()
 f_label_anti(x, y, teks, col, gaya) =>
     if barstate.islast and not na(y)
-        float yy = y
-        langkah = math.max(atr * 0.55, math.abs(close) * 0.0004)
-        arahGeser = y >= close ? 1.0 : -1.0
-        for coba = 0 to 60
-            tabrakan = false
-            for terpasangY in labelTerpasangY
-                if math.abs(terpasangY - yy) < langkah * 0.92
-                    tabrakan := true
-            if not tabrakan
-                break
-            yy := yy + arahGeser * langkah
-        array.push(labelTerpasangY, yy)
-        label.new(x, yy, teks, style=gaya, color=color.new(col, 10), textcolor=color.white, size=size.tiny)
+        langkah = math.max(atr * 0.45, math.abs(close) * 0.0003)
+        int tabrak = -1
+        float bedaTerdekat = na
+        int k = 0
+        for terpasangY in labelTerpasangY
+            bedaY = math.abs(terpasangY - y)
+            if bedaY < langkah and math.abs(array.get(labelTerpasangX, k) - x) < 30 and (na(bedaTerdekat) or bedaY < bedaTerdekat)
+                tabrak := k
+                bedaTerdekat := bedaY
+            k := k + 1
+        if tabrak < 0
+            array.push(labelTerpasangY, y)
+            array.push(labelTerpasangX, x)
+            array.push(labelTerpasangTeks, teks)
+            array.push(labelTerpasangObj, label.new(x, y, teks, style=gaya, color=color.new(col, 10), textcolor=color.white, size=size.tiny))
+        else if bedaTerdekat <= atr * 0.2
+            // Level sama: gabung ke label yang sudah menempel.
+            lama = array.get(labelTerpasangTeks, tabrak)
+            inti = str.replace_all(str.replace_all(teks, "[ ", ""), " ]", "")
+            if not str.contains(lama, inti) and str.length(lama) + str.length(inti) < 52
+                gabung = str.replace(lama, " ]", " / " + inti + " ]")
+                array.set(labelTerpasangTeks, tabrak, gabung)
+                label.set_text(array.get(labelTerpasangObj, tabrak), gabung)
+        // Beda level tapi bertabrakan: sembunyikan, jangan geser.
 ph = ta.pivothigh(high, swingLen, swingLen)
 pl = ta.pivotlow(low, swingLen, swingLen)
 var float lastSH = na
