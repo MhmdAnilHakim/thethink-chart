@@ -402,7 +402,7 @@ def main():
         catat("Perbaikan visual label anti-tumpuk prioritas + batas "
               "FVG/OB terdekat + latar label tipis",
               all(x in isi for x in (
-                  "prioritasLabel(", "Anti-tumpuk", "batasLabel",
+                  "prioritasLabel(", "tidak digeser", "batasLabel",
                   "zonaBerlabel", "perTeks[kunciTeks]>4",
                   "rgba(19,23,34,.74)", "'zona')", "'label')"))
               and "chip-indikator redup\">analisis saja" not in isi)
@@ -1987,21 +1987,24 @@ def main():
                   "detailLabel:0,konfirmasiGabungan:0")))
         isi_pine = (Path(__file__).parent / "pine" /
                     "thinkchart-semua.pine").read_text()
-        catat("mapping label anti-tumpuk + hanya dekat harga "
-              "fresh (12:08: label menumpuk jauh dari harga)",
+        catat("mapping label menempel digabung/disembunyikan + hanya "
+              "dekat harga (12:16: label menyebar jauh dari garis)",
               all(x in isi_index for x in (
-                  "jarakMaksMap=Math.max(atrMap*6",
-                  "Math.abs(hargaKiniMap)*0.0025",
+                  "jarakMaksMap=Math.max(atrMap*3.5",
+                  "Math.abs(hargaKiniMap)*0.0015",
                   "const dekatHarga=(atas,bawah)=>",
                   "!dekatHarga(Math.max(b.atas,b.bawah)",
                   "!dekatHarga(b.p1)", "!dekatHarga(b.p))"))
               and all(x in isi_pine for x in (
-                  "jarakMaksMapping = math.max(atr * 6, "
-                  "math.abs(close) * 0.0025)",
+                  "jarakMaksMapping = math.max(atr * 3.5, "
+                  "math.abs(close) * 0.0015)",
                   "f_label_anti(x, y, teks, col, gaya)",
                   "labelTerpasangY",
                   "math.abs(harga - close) <= jarakMaksMapping",
                   "jarakZona <= jarakMaksMapping"))
+              and "label.set_text(array.get(labelTerpasangObj" in isi_pine
+              and "arahGeser" not in isi_pine
+              and "geserY" not in isi_index
               and "atr * 14, close * 0.025" not in isi_pine)
         isi_server = (Path(__file__).parent /
                       "server-exness.py").read_text()
