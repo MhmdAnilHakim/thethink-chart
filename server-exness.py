@@ -1791,7 +1791,7 @@ def cek_berita():
 
 
 def ambil_candle_publik(instrumen, tf, limit=1000):
-    """Candle publik Binance lewat server, cache 30 detik.
+    """Candle publik Binance lewat server, cache per timeframe.
 
     Cadangan berlabel bila kunci Exness belum tersambung/gagal;
     browser pengguna tidak lagi menembak Binance langsung (bisa
@@ -1802,7 +1802,7 @@ def ambil_candle_publik(instrumen, tf, limit=1000):
     kini = time.time()
     with KUNCI_CANDLE:
         simpan = CACHE_PUBLIK.get(kunci)
-        if simpan and kini - simpan[0] < 30:
+        if simpan and kini - simpan[0] < CANDLE_CACHE_TTL[tf]:
             return simpan[1], True
     candles = []
     sumber = ""
@@ -1817,19 +1817,42 @@ def ambil_candle_publik(instrumen, tf, limit=1000):
                            "1M": 43200}[interval]
             rasio_publik = max(1, CANDLE_TF[tf] // menit_dasar)
             target_dasar = limit * rasio_publik + rasio_publik
-            # Binance maks 1000/permintaan: ambil bertahap mundur
-            # dengan endTime sampai target jenjang tercapai/habis.
+            # Binance maks 1000/permintaan: jendela endTime
+            # diperkirakan lalu diambil paralel terbatas (maks 4)
+            # supaya target jenjang besar tidak lambat berurutan.
             per_waktu = {}
-            akhir = None
-            while len(per_waktu) < target_dasar:
-                ambil = min(1000, target_dasar - len(per_waktu) +
-                            (1 if akhir else 0))
+            potongan = (target_dasar + 999) // 1000
+            kini_ms = int(time.time() * 1000)
+            def ambil_potongan(i):
+                ambil = min(1000, target_dasar - i * 1000)
                 alamat = ("https://api.binance.com/api/v3/klines?symbol=" +
                           simbol + "&interval=" + interval +
                           "&limit=" + str(ambil))
-                if akhir:
-                    alamat += "&endTime=" + str(akhir)
+                if i:
+                    alamat += "&endTime=" + str(
+                        kini_ms - i * 1000 * menit_dasar * 60000)
                 data = _ambil_json_publik(alamat)
+                return data if isinstance(data, list) else []
+            with concurrent.futures.ThreadPoolExecutor(
+                    max_workers=4) as kolam:
+                for data in kolam.map(ambil_potongan, range(potongan)):
+                    for c in data:
+                        t = int(c[0])
+                        per_waktu[t] = {
+                            "t": t, "o": float(c[1]),
+                            "h": float(c[2]), "l": float(c[3]),
+                            "c": float(c[4]), "v": float(c[5])}
+            # Celah pasar: kejar kekurangan dari candle tertua,
+            # terbatas, berhenti bila riwayat habis.
+            for _ in range(potongan + 2):
+                if len(per_waktu) >= target_dasar or not per_waktu:
+                    break
+                ambil = min(1000, target_dasar - len(per_waktu) + 1)
+                data = _ambil_json_publik(
+                    "https://api.binance.com/api/v3/klines?symbol=" +
+                    simbol + "&interval=" + interval +
+                    "&limit=" + str(ambil) +
+                    "&endTime=" + str(min(per_waktu) - 1))
                 if not isinstance(data, list) or not data:
                     break
                 baru = 0
@@ -1840,9 +1863,8 @@ def ambil_candle_publik(instrumen, tf, limit=1000):
                     per_waktu[t] = {"t": t, "o": float(c[1]),
                                     "h": float(c[2]), "l": float(c[3]),
                                     "c": float(c[4]), "v": float(c[5])}
-                if not baru or len(data) < ambil:
+                if not baru:
                     break
-                akhir = min(per_waktu) - 1
             if per_waktu:
                 mentah = [per_waktu[t] for t in sorted(per_waktu)]
                 candles = (_gabung_candle(mentah, tf)
