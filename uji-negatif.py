@@ -1950,6 +1950,40 @@ def main():
                   "ALC Gambar", "ALC Entry", "ALC SL",
                   "ALC TP1", "ALC TP2", "'ALC R'", "'ALC S'",
                   "Skor ALCHEMIST", "teks:'ALCHEMIST:")))
+        catat("indikator The-Think 11:31: penandaan lengkap "
+              "Key Levels/SR/Price Action/Institutional/Imbalance/"
+              "Structure/Liquidity/Session/Psychological/MSNR/"
+              "Execution/Narrative/singkatan/konsep, tiap "
+              "penandaan centangan sendiri, label isi",
+              all(x in isi_index for x in (
+                  "daftarIndBaru('the-think','The-Think','The-Think'",
+                  "const PENANDAAN_THE_THINK=[",
+                  "function bentukTheThink(cs,s,x)",
+                  "defTheThink['tt_'+p[0]]=1",
+                  "NAMA_PENGATURAN['tt_'+p[0]]='The-Think",
+                  "'kl_major','Major Level','Key Levels'",
+                  "'sr_rejection_zone','Rejection Zone'",
+                  "'pa_bullish','Bullish Candle'",
+                  "'inst_ob','Order Block (OB)'",
+                  "'imb_void','Liquidity Void'",
+                  "'ms_dealing_range','Dealing Range'",
+                  "'liq_stop_cluster','Stop Cluster'",
+                  "'ses_pdh_pdl','PDH/PDL'",
+                  "'psy_equilibrium','Equilibrium'",
+                  "'msnr_sniper_entry','Sniper Entry'",
+                  "'msnr_position_trade','Position Trade'",
+                  "'exec_choch','CHOCH Level'",
+                  "'narr_delivery_shift','Delivery Shift Zone'",
+                  "'abbr_ocl','OCL','MSNR singkatan'",
+                  "'abbr_pd_array','PD Array'",
+                  "'abbr_smt','SMT','MSNR singkatan'",
+                  "'abbr_bms','BMS','MSNR singkatan'",
+                  "'kon_turtle_soup','Turtle Soup'",
+                  "'kon_judas_swing','Judas Swing'",
+                  "'kon_utad','UTAD','MSNR konsep'",
+                  "'kon_weak_low','Weak Low','MSNR konsep'",
+                  "SMT (perlu simbol pembanding)",
+                  "KATEGORI_INDIKATOR.splice(2,0,'The-Think')")))
         isi_server = (Path(__file__).parent /
                       "server-exness.py").read_text()
         catat("server berita RSS publik cache 15 detik + cek versi",
