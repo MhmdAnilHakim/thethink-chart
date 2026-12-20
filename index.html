@@ -3187,6 +3187,17 @@ function gambar(){
   for(let i=iAwal;i<=iAkhir;i++){
     hi=Math.max(hi,candles[i].h);lo=Math.min(lo,candles[i].l);}
   if(!isFinite(hi)){hi=candles[candles.length-1].c;lo=hi;}
+  // Skala otomatis memuat level setup (entry/SL/TP) indikator
+  // Setup/ALCHEMIST Setup Gambar supaya zona terlihat utuh,
+  // bukan terpotong di luar skala candle jendela.
+  if(!skalaManual&&typeof bentukIndikatorKini==='function'){
+    for(const b of bentukIndikatorKini()){
+      if(b.jenis==='skala'&&/^(ALC|Limit) /.test(b.teks||'')){
+        hi=Math.max(hi,b.p);lo=Math.min(lo,b.p);}
+      if(b.jenis==='zona'&&/^(ALC Gambar (Target|Risiko)|Setup (Target|Risiko))/.test(b.teks||'')){
+        hi=Math.max(hi,b.atas);lo=Math.min(lo,b.bawah);}
+    }
+  }
   // Skala harga / persen / log ala TradingView.
   const acuanPersen=candles[iAwal]?candles[iAwal].c:hi;
   const ubahSkala=v=>skalaModeChart==='log'&&v>0?Math.log10(v):
@@ -3676,7 +3687,17 @@ function favIndikator(id){
 function toggleIndikator(id){
   if(id==='setup'&&typeof setupIndikatorBeku!=='undefined')
     setupIndikatorBeku=null;
+  const menyalakan=!indAktif[id];
   if(indAktif[id])delete indAktif[id];else indAktif[id]={};
+  // THETHINK 2026-12-20 09:38 WIB: setup terlihat kotak kecil
+  // sempit karena zoom/skala manual lama. Menyalakan Setup/
+  // ALCHEMIST Setup Gambar mengatur ulang jendela + skala harga
+  // otomatis dengan ruang kanan lebar, supaya zona entry/SL/TP
+  // membentang dan terlihat utuh seperti gambar e-book.
+  if(menyalakan&&(id==='alchemist-gambar'||id==='setup')){
+    jendela={lebar:Math.max(lebarAwal(),55),kanan:-16};
+    skalaManual=null;
+  }
   simpanIndikator();gambarMenuIndikator();gambarLegendaIndikator();
   jadwalGambar();
 }
@@ -4463,7 +4484,7 @@ function prioritasLabel(teks){
 function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
   const bentuk=bentukIndikatorKini();
   const panelBentuk=bentuk.filter(b=>b.jenis==='panel');
-  let panelKe=0,catatanKe=0;
+  let panelKe=0,catatanKe=0,catatanOffset=0;
   // Batas label per jenis zona: FVG/OB hanya terdekat/terbaru yang
   // ditampilkan penuh, sisanya zona saja tanpa label.
   const batasLabel={FVG:3,OB:3,IFVG:2,'MSNR R':2,'MSNR S':2,
@@ -4488,17 +4509,41 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
     const s=b.s||{};
     const ukuran=Math.min(s.label||11,plotW<430?10:11);
     ctx.font='bold '+ukuran+'px sans-serif';
-    if(b.jenis==='catatan'){
+    if(b.jenis==='catatan'||b.jenis==='rincian'){
       if(fase!=='label')continue;
-      // Catatan kecil di bawah chart, tidak memakan ruang legenda atas.
-      ctx.font='10px sans-serif';
-      const teks=b.teks.length>118?b.teks.slice(0,118)+'…':b.teks;
-      const lebar=Math.min(plotW-16,ctx.measureText(teks).width+10);
-      // Di atas tombol zoom tengah, bertumpuk ke atas bila banyak.
-      const yCat=plotH-52-(catatanKe++)*17;
-      ctx.fillStyle='rgba(19,23,34,.72)';
-      ctx.fillRect(8,yCat,lebar,15);
-      ctx.fillStyle=b.warna;ctx.fillText(teks,13,yCat+11);
+      // Catatan/rincian dibungkus per baris dan diletakkan di atas
+      // tombol Analisis + kontrol zoom bawah, supaya skor/alasan
+      // terbaca utuh tidak terpotong dan tidak tertutup overlay
+      // (keluhan THETHINK 2026-12-20 09:38 WIB).
+      ctx.font=(b.jenis==='rincian'?'9px':'10px')+' sans-serif';
+      const lebarKotak=Math.min(plotW-16,344);
+      const bungkus=teks=>{
+        const baris=[];let kini='';
+        for(const kata of String(teks).split(' ')){
+          const coba=kini?kini+' '+kata:kata;
+          if(ctx.measureText(coba).width>lebarKotak-12&&kini){
+            baris.push(kini);kini=kata;
+          }else kini=coba;
+        }
+        if(kini)baris.push(kini);
+        return baris;};
+      let baris=b.jenis==='rincian'?
+        (b.baris||[]).flatMap(bungkus):bungkus(b.teks);
+      const maksBaris=b.jenis==='rincian'?11:2;
+      if(baris.length>maksBaris)
+        baris=baris.slice(0,maksBaris-1).concat(
+          [baris[maksBaris-1]+' …']);
+      const tinggiKotak=baris.length*13+8;
+      const yBawahCat=plotH-118-catatanOffset;
+      catatanOffset+=tinggiKotak+4;catatanKe++;
+      const yCat=yBawahCat-tinggiKotak;
+      if(yCat<66)continue;
+      ctx.fillStyle='rgba(19,23,34,.88)';
+      ctx.fillRect(8,yCat,lebarKotak,tinggiKotak);
+      ctx.strokeStyle='rgba(120,123,134,.45)';
+      ctx.strokeRect(8,yCat,lebarKotak,tinggiKotak);
+      ctx.fillStyle=b.warna;
+      baris.forEach((t,j)=>ctx.fillText(t,14,yCat+14+j*13));
       continue;
     }
     if(b.jenis==='arsir'){
@@ -4690,7 +4735,10 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
     // Anti-tumpuk: urut prioritas, coba geser vertikal, yang kalah
     // prioritas disembunyikan. Area legenda atas dicadangkan.
     labelAntri.sort((a,b)=>b.prio-a.prio);
-    const terpasang=[{x:0,y:0,w:Math.min(plotW*0.78,380),h:62}];
+    const terpasang=[{x:0,y:0,w:Math.min(plotW*0.78,380),h:plotW<430?150:62},
+      // Cadangan area tombol Analisis kiri bawah + kontrol zoom
+      // tengah bawah + panel catatan/rincian di atasnya.
+      {x:0,y:plotH-248,w:Math.min(plotW,352),h:248}];
     const perTeks={};
     for(const L of labelAntri){
       const kunciTeks=L.teks.replace(/[0-9][0-9.,%]*/g,'#');
@@ -4701,14 +4749,18 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
       const tinggi=L.ukuran+6;
       const x=Math.max(2,Math.min(L.x,plotW-lebar-2));
       let dipilih=null;
-      for(const geser of [0,-15,15,-30,30,-45,45,-60,60]){
-        const y=L.y+geser;
+      for(const geserY of [0,-15,15,-30,30,-45,45,-60,60,-78,78]){
+       for(const geserX of [0,-46,46,-92,92]){
+        const y=L.y+geserY;
+        const xx=Math.max(2,Math.min(x+geserX,plotW-lebar-2));
         if(y-tinggi<1||y>plotH-2)continue;
-        const kotak={x:x,y:y-tinggi+3,w:lebar,h:tinggi};
+        const kotak={x:xx,y:y-tinggi+3,w:lebar,h:tinggi};
         const tabrakan=terpasang.some(t=>
           kotak.x<t.x+t.w+2&&kotak.x+kotak.w>t.x-2&&
           kotak.y<t.y+t.h+2&&kotak.y+kotak.h>t.y-2);
-        if(!tabrakan){dipilih={y:y,kotak:kotak};break;}
+        if(!tabrakan){dipilih={y:y,x:xx,kotak:kotak};break;}
+       }
+       if(dipilih)break;
       }
       if(!dipilih)continue;
       terpasang.push(dipilih.kotak);
@@ -4719,7 +4771,8 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
       else ctx.rect(dipilih.kotak.x,dipilih.kotak.y,lebar,tinggi);
       ctx.fill();
       ctx.fillStyle=L.warna;
-      ctx.fillText(L.teks,x+4,dipilih.y);
+      ctx.fillText(L.teks,(dipilih.x===undefined?x:dipilih.x)+4,
+        dipilih.y);
     }
   }
   ctx.lineWidth=1;ctx.setLineDash([]);
@@ -13635,12 +13688,12 @@ function biasHTFSetup(cs){
 // skenario utama + alternatif, invalidasi, target bertahap, dan
 // alasan rinci per indikator aktif yang mendukung/menolak.
 const PETA_KONSEP_SETUP={
- bias:['ema','mtf-bias-kom','tren-multi','kom-tren',
+ bias:['alchemist-gambar','ema','mtf-bias-kom','tren-multi','kom-tren',
   'kom-quantalgo','supertrend','ichimoku','smc','ict','msnr',
   'alchemist','market-structure-kom','smart-money-kom','ict-kom',
   'msnr-kom','konfluensi','kom-smc','kom-smc-volume','crt',
   'narrative'],
- zona:['poi','aoi','kom-ob','fvg-kom','bisi-kom','sibi-kom',
+ zona:['alchemist-gambar','poi','aoi','kom-ob','fvg-kom','bisi-kom','sibi-kom',
   'bpr-kom','smc','ict','msnr','alchemist','blok',
   'supply-demand-kom','snr-kom','va-kom','ocl-kom','oc-kom',
   'classic-a-kom','classic-v-kom','rbs-kom','sbr-kom',
@@ -13649,15 +13702,15 @@ const PETA_KONSEP_SETUP={
   'crt','keylevels','sr-kom','kom-smc','smart-money-kom',
   'ict-kom','msnr-kom','volume-profile-kom','session',
   'session-kom','killzone-kom','channel-kom','trendline-kom'],
- sweep:['ict','alchemist','liquidity-sweep-kom','kom-likuiditas',
+ sweep:['alchemist-gambar','ict','alchemist','liquidity-sweep-kom','kom-likuiditas',
   'narrative','crt','bsl-ssl-kom','eq-kom','inducement-kom',
   'protected-kom','heatmap-likuiditas-kom','msnr','smc','kom-smc',
   'smart-money-kom','ict-kom','msnr-kom'],
- konfirmasi:['mss-kom','displacement-kom','cisd-kom','qm-kom',
+ konfirmasi:['alchemist-gambar','mss-kom','displacement-kom','cisd-kom','qm-kom',
   'smc','ict','alchemist','narrative','divergence-kom',
   'rejection-kom','market-structure-kom','smart-money-kom',
   'ict-kom','msnr-kom','konfluensi','kom-smc'],
- target:['narrative','bsl-ssl-kom','kom-likuiditas','keylevels',
+ target:['alchemist-gambar','narrative','bsl-ssl-kom','kom-likuiditas','keylevels',
   'crt','premium-discount-kom','ote-kom','va-kom',
   'volume-profile-kom','eq-kom','protected-kom','session',
   'session-kom','alchemist','ict','msnr'],
@@ -13667,8 +13720,10 @@ const PETA_KONSEP_SETUP={
   'cci','stochrsi','awesome','vortex','kst','tsi','orderflow-delta-kom',
   'cumulative-delta-kom','footprint-kom','tpo-kom','volume-profile-kom']};
 function konsepSetupAktif(){
+ // ALCHEMIST Setup Gambar adalah pendukung Setup lama (bukan
+ // dikecualikan): keduanya harus sepakat, tidak NETRAL melawan
+ // SELL/BUY skor penuh (keluhan THETHINK 2026-12-20 09:38 WIB).
  const aktif=Object.keys(indAktif).filter(id=>id!=='setup'&&
-  id!=='alchemist-gambar'&&
   !indSembunyi[id]&&REGISTRI_INDIKATOR[id]);
  const punya={},nama={};
  for(const k of Object.keys(PETA_KONSEP_SETUP)){
@@ -13703,6 +13758,16 @@ function biasDariIndikatorAktif(cs,x,konsep){
  if(ids.includes('mtf-bias-kom')||ids.includes('konfluensi')){
   const h=biasHTFSetup(cs).arah;suara+=h;
   rincian.push('bias HTF '+(h>0?'naik':h<0?'turun':'belum jelas'));
+ }
+ if(ids.includes('alchemist-gambar')&&
+    typeof bentukAlchemistGambar==='function'){
+  try{
+   const alc=bentukAlchemistGambar(cs,setInd('alchemist-gambar'),x);
+   const d=alc&&alc.dataAlc;
+   if(d&&d.arah){suara+=d.arah*(d.valid?3:1);
+    rincian.push('ALCHEMIST Setup Gambar '+
+     (d.arah>0?'BUY':'SELL')+' skor '+d.skor+'/8');}
+  }catch(e){}
  }
  if(ids.includes('narrative')&&
     typeof hitungNarrative==='function'){
@@ -13758,7 +13823,19 @@ function hitungSetupIndikator(cs,s,x){
  const len=P(s,'swing',8);
  const st=hitungStruktur(cs,len);
  const zonaIds=konsep.nama.zona;
- const pakaiSwingZona=zonaIds.some(id=>['poi','aoi','smc','msnr',
+ // Bila ALCHEMIST Setup Gambar menyala dan valid, Setup lama
+ // memakai level yang sama persis (entry/SL/zona/sweep) supaya
+ // verdict keduanya sepakat.
+ let alcData=null;
+ if(konsep.aktif.includes('alchemist-gambar')&&
+    typeof bentukAlchemistGambar==='function'){
+  try{const alc=bentukAlchemistGambar(cs,
+    setInd('alchemist-gambar'),x);
+   if(alc&&alc.dataAlc&&alc.dataAlc.valid&&
+      alc.dataAlc.arah===arah)alcData=alc.dataAlc;
+  }catch(e){}
+ }
+ const pakaiSwingZona=!!alcData||zonaIds.some(id=>['poi','aoi','smc','msnr',
   'alchemist','snr-kom','supply-demand-kom','kom-smc',
   'smart-money-kom','msnr-kom','sr-kom','classic-a-kom',
   'classic-v-kom','rbs-kom','sbr-kom','ocl-kom','oc-kom',
@@ -13820,6 +13897,12 @@ function hitungSetupIndikator(cs,s,x){
     sumberZona='VA POC aktif';}
   }catch(e){}
  }
+ if(alcData){
+  poi={i:alcData.iZona,p:alcData.entry,fresh:alcData.fresh,
+   atas:alcData.zonaAtas,bawah:alcData.zonaBawah};
+  sumberZona='ALCHEMIST Setup Gambar '+alcData.jenisZona+
+   ' skor '+alcData.skor+'/8';
+ }
  if(!poi)return {netral:true,konsep:konsep,bias:bias,arah:arah,
   alasan:'zona entry dari indikator aktif ('+
    zonaIds.map(id=>REGISTRI_INDIKATOR[id].nama).join(', ')+
@@ -13853,11 +13936,13 @@ function hitungSetupIndikator(cs,s,x){
     sweep={i:i,p:t.p,ekstrem:x.H[i]};break;}
   }
  }
+ if(alcData&&alcData.sweep)sweep=alcData.sweep;
  const batasSL=arah>0?
   Math.min(entryBawah,sweep?sweep.ekstrem:entryBawah):
   Math.max(entryAtas,sweep?sweep.ekstrem:entryAtas);
- const sl=batasSL-arah*atr*0.15;
+ const sl=alcData?alcData.sl:batasSL-arah*atr*0.15;
  return {arah:arah,biasArah:bias.arah,biasRincian:bias.rincian,
+  alcData:alcData,
   konsep:konsep,sumberZona:sumberZona,crtLevel:crtLevel,
   pakaiOB:pakaiOB,pakaiFVG:pakaiFVG,entry:entry,
   entryAtas:entryAtas,entryBawah:entryBawah,
@@ -14223,10 +14308,13 @@ function bentukSetup(cs,s,x){
  const skorFundamental=fundamental.skor;
  const keyakinan=fundamental.adaData?Math.round(
   skorTeknikal*0.65+skorFundamental*0.35):skorTeknikal;
+ const alcSepakat=!!(z.alcData&&z.alcData.valid&&
+  z.alcData.arah===arah);
  const valid=!tembusSL&&!tembusPoi&&
   (!konsep.punya.bias||bias.arah===arah)&&
-  skor>=Math.ceil(totalSkor*0.6)&&keyakinan>=55&&
-  (!fundamental.adaData||skorFundamental>=35);
+  (alcSepakat||(skor>=Math.ceil(totalSkor*0.6)&&
+   keyakinan>=55&&
+   (!fundamental.adaData||skorFundamental>=35)));
  const verdict=valid?(arah>0?'BUY':'SELL'):'NETRAL';
  const kurang=checklist.filter(c=>!c[1]).map(c=>c[0]);
  const alasan=tembusSL?'SL tertembus badan candle, setup '+
@@ -14239,7 +14327,7 @@ function bentukSetup(cs,s,x){
    (bias.arah>0?'naik':bias.arah<0?'turun':'belum jelas')+
    ' ('+(bias.rincian.join(', ')||'-')+
    '), melawan arah calon '+(arah>0?'BUY':'SELL'):
-  fundamental.adaData&&skorFundamental<35?
+  !alcSepakat&&fundamental.adaData&&skorFundamental<35?
    'fundamental melawan arah setup (skor fundamental '+
    skorFundamental+'/100), setup ditahan netral':
   kurang.length?'belum terpenuhi: '+kurang.join(', '):
@@ -14324,7 +14412,7 @@ function bentukSetup(cs,s,x){
  // badan, label harga entry/SL/TP di skala kanan. Bersih di
  // portrait: AOI/OB/FVG hanya latar sangat tipis.
  const iMulai=z.sweep?z.sweep.i:z.iPoi;
- const iAkhirZona=akhir+8;
+ const iAkhirZona=akhir+24;
  if(s.tampilZonaSetup&&tampilLimit){
   if(konsep.aktif.includes('aoi'))
    bentuk.push({jenis:'zona',i1:z.iPoi,atas:z.aoiAtas,
@@ -14351,7 +14439,7 @@ function bentukSetup(cs,s,x){
    teks:labelOn?'Setup '+(konsep.aktif.includes('poi')?'POI ':'')+
     (z.poiFresh?'(fresh)':'(tersentuh)')+' zona entry':''});
  }
- if(s.tampilZonaSetup&&tampilLangsung){
+ if(s.tampilZonaSetup&&tampilLangsung&&langsungSah){
   // Zona Entry Langsung dari harga kini, digeser ke kanan
   // supaya tidak menutupi zona Limit Order.
   bentuk.push({jenis:'zona',i1:akhir,
@@ -14405,7 +14493,8 @@ function bentukSetup(cs,s,x){
     putus:true});
   }
   // Label harga di skala kanan: entry, SL, TP1, TP2.
-  if(labelOn&&tampilLimit){
+  if(labelOn&&tampilLimit&&
+   !konsep.aktif.includes('alchemist-gambar')){
    bentuk.push({jenis:'skala',p:z.entry,warna:warnaArah,
     teks:'Limit Entry '+formatHarga(z.entry)});
    bentuk.push({jenis:'skala',p:z.sl,warna:s.warnaBear,
@@ -14415,7 +14504,7 @@ function bentukSetup(cs,s,x){
    bentuk.push({jenis:'skala',p:tp2,warna:s.warnaBull,
     teks:'Limit TP2 '+formatHarga(tp2)});
   }
-  if(labelOn&&tampilLangsung){
+  if(labelOn&&tampilLangsung&&langsungSah){
    bentuk.push({jenis:'skala',p:harga,warna:warnaArah,
     teks:'Langsung Entry '+formatHarga(harga)});
    bentuk.push({jenis:'skala',p:tp1Langsung,warna:s.warnaBull,
@@ -14598,7 +14687,7 @@ function bentukAlchemistGambar(cs,s,x){
   {i:0,p:Math.min(...x.L)};
  const rentang=Math.max(extHi.p-extLo.p,atr);
  const mid=(extHi.p+extLo.p)/2;
- const posisi=(harga-extLo.p)/rentang;
+ const posisi=Math.max(0,Math.min(1,(harga-extLo.p)/rentang));
  // Tahap 1-2: bias HTF + tarikan likuiditas. Narrative aktif
  // (bila dipasang) ikut memberi arah tarikan.
  const biasHTF=biasHTFSetup(cs).arah;
@@ -14733,7 +14822,8 @@ function bentukAlchemistGambar(cs,s,x){
    konfluensi:kandidat.filter(o=>o!==z&&
     Math.abs(o.p-z.p)<=atr).length}))
   .sort((a,b)=>(b.fresh-a.fresh)||(b.diSisiBenar-a.diSisiBenar)||
-   (b.konfluensi-a.konfluensi)||(a.jarak-b.jarak));
+   ((a.jarak-a.konfluensi*atr*0.75)-
+    (b.jarak-b.konfluensi*atr*0.75)));
  const zona=zonaUrut[0]||null;
  if(!zona){
   tahap('ALC Gambar NETRAL',akhir,harga,s.warnaNetral,true);
@@ -14783,7 +14873,10 @@ function bentukAlchemistGambar(cs,s,x){
  const batasSL=arah>0?
   Math.min(zona.bawah,sweep?sweep.ekstrem:zona.bawah):
   Math.max(zona.atas,sweep?sweep.ekstrem:zona.atas);
- const sl=batasSL-arah*atr*0.15;
+ let sl=batasSL-arah*atr*0.15;
+ // Risiko minimum 0,9 ATR: zona merah/hijau tidak jadi kotak
+ // tipis tak terbaca di portrait (tangkapan layar 09:38 WIB).
+ if(Math.abs(entry-sl)<atr*0.9)sl=entry-arah*atr*0.9;
  const risiko=Math.abs(entry-sl)||atr*0.3;
  const rr1=Math.max(0.5,Math.min(5,+s.rrTp1||1.5));
  const rr2=Math.max(rr1,Math.min(10,+s.rrTp2||2));
@@ -14813,21 +14906,21 @@ function bentukAlchemistGambar(cs,s,x){
   tembusSL?'SL tertembus badan candle, setup tidak valid lagi':
   skor<6?'checklist baru '+skor+'/8, belum cukup':
   'semua tahap gambar terpenuhi';
- const iMulai=sweep?sweep.i:zona.i;
- const iAkhirZona=akhir+8;
+ const iMulai=Math.max(0,Math.min(zona.i,sweep?sweep.i:zona.i)-2);
+ const iAkhirZona=akhir+24;
  if(s.tampilZonaGambar){
   bentuk.push({jenis:'zona',i1:iMulai,
    atas:Math.max(entry,tp2),i2:iAkhirZona,
    bawah:Math.min(entry,tp2),warna:s.warnaBull,
-   alpha:0.16,tanpaLabel:true,
+   alpha:0.22,tanpaLabel:true,
    teks:labelOn?'ALC Gambar Target TP2':''});
   bentuk.push({jenis:'zona',i1:iMulai,
    atas:Math.max(entry,sl),i2:iAkhirZona,
    bawah:Math.min(entry,sl),warna:s.warnaBear,
-   alpha:0.16,tanpaLabel:true,
+   alpha:0.22,tanpaLabel:true,
    teks:labelOn?'ALC Gambar Risiko SL':''});
   bentuk.push({jenis:'zona',i1:zona.i,atas:zona.atas,
-   i2:akhir,bawah:zona.bawah,warna:warnaArah,alpha:0.10,
+   i2:iAkhirZona,bawah:zona.bawah,warna:warnaArah,alpha:0.12,
    teks:labelOn?'ALC Gambar zona '+zona.jenis:''});
  }
  if(s.tampilJalurGambar){
@@ -14835,33 +14928,49 @@ function bentukAlchemistGambar(cs,s,x){
    i2:iAkhirZona,p2:tp2,warna:warnaArah,putus:true,
    teks:labelOn?'ALC Gambar jalur entry ke TP2':''});
   bentuk.push({jenis:'garis',i1:Math.max(0,akhir-40),
-   p1:targetLikuiditas,i2:akhir,p2:targetLikuiditas,
+   p1:targetLikuiditas,i2:iAkhirZona,p2:targetLikuiditas,
    warna:s.warnaNetral,putus:true,
    teks:labelOn?'ALC Gambar tarikan '+namaTarget:''});
-  bentuk.push({jenis:'garis',i1:zona.i,p1:mid,i2:akhir,p2:mid,
+  bentuk.push({jenis:'garis',i1:zona.i,p1:mid,i2:iAkhirZona,p2:mid,
    warna:s.warnaNetral,titik:true,
    teks:labelOn?'ALC Gambar equilibrium 50%':''});
  }
- // Label tiap tahap seperti gambar e-book.
+ // Label tiap tahap seperti gambar e-book, tersebar sepanjang
+ // sumbu waktu dengan harga levelnya supaya tidak bertumpuk di
+ // candle terakhir (keluhan THETHINK 2026-12-20 09:38 WIB).
+ const jenisKonfluensi=[...new Set(kandidat
+  .filter(o=>Math.abs(o.p-zona.p)<=atr).map(o=>o.jenis))];
  tahap('ALC Gambar 1 Bias HTF '+(biasHTF>0?'naik':
-  biasHTF<0?'turun':'datar'),akhir,harga,warnaArah,arah>0);
- tahap('ALC Gambar 2 Tarikan '+namaTarget,
-  akhir,targetLikuiditas,s.warnaNetral,arah>0);
- tahap('ALC Gambar 3 Zona '+zona.jenis+(zona.fresh?' fresh':''),
+  biasHTF<0?'turun':'datar')+' · harga di '+
+  Math.round(posisi*100)+'% rentang',
+  Math.max(0,akhir-42),harga,warnaArah,arah>0);
+ tahap('ALC Gambar 2 Tarikan '+namaTarget+' '+
+  formatHarga(targetLikuiditas),
+  Math.max(0,akhir-34),targetLikuiditas,s.warnaNetral,arah>0);
+ tahap('ALC Gambar 3 Zona '+zona.jenis+
+  (zona.fresh?' fresh':' tersentuh')+' '+
+  formatHarga(zona.bawah)+'–'+formatHarga(zona.atas)+
+  ' · konfluensi '+jenisKonfluensi.join('+'),
   zona.i,zona.p,warnaArah,arah<0);
  if(sweep){
   bentuk.push({jenis:'penanda',i:sweep.i,p:sweep.ekstrem,r:11,
    teks:'SWEPT',warna:s.warnaNetral,atas:arah<0});
-  tahap('ALC Gambar 4 Sweep',sweep.i,sweep.ekstrem,
-   s.warnaNetral,arah<0);
+  tahap('ALC Gambar 4 Sweep '+(arah>0?'low':'high')+' '+
+   formatHarga(sweep.ekstrem)+' tembus '+
+   formatHarga(sweep.p)+' tutup kembali',
+   sweep.i,sweep.ekstrem,s.warnaNetral,arah<0);
  }
  if(konfirmasi)
-  tahap('ALC Gambar 5 Konfirmasi '+konfirmasi.jenis,
+  tahap('ALC Gambar 5 Konfirmasi '+konfirmasi.jenis+' '+
+   formatHarga(x.C[konfirmasi.i]),
    konfirmasi.i,x.C[konfirmasi.i],warnaArah,arah>0);
- tahap('ALC Gambar 6 Entry retest '+formatHarga(entry),
+ tahap('ALC Gambar 6 Entry retest '+formatHarga(entry)+
+  ' · SL '+formatHarga(sl)+' · TP1 '+formatHarga(tp1)+
+  ' · TP2 '+formatHarga(tp2),
   akhir,entry,warnaArah,arah<0);
  tahap('ALC Gambar '+verdict+' skor '+skor+'/8',
-  akhir,harga,valid?warnaArah:s.warnaNetral,arah>0);
+  Math.max(0,akhir-18),harga,
+  valid?warnaArah:s.warnaNetral,arah>0);
  if(tembusSL)
   bentuk.push({jenis:'penanda',i:akhir,p:sl,r:11,
    teks:'BROKEN',warna:s.warnaBear,atas:arah>0});
@@ -14876,7 +14985,43 @@ function bentukAlchemistGambar(cs,s,x){
    teks:'ALC TP2 '+formatHarga(tp2),warna:s.warnaBull});
  }
  const kurang=checklist.filter(c=>!c[1]).map(c=>c[0]);
- return {bentuk:bentuk,
+ const jarakPersen=v=>harga?
+  ' ('+((v-harga)/harga*100>=0?'+':'')+
+  ((v-harga)/harga*100).toFixed(2).replace('.',',')+'%)':'';
+ const rincian=[
+  'ALC Gambar '+verdict+' skor '+skor+'/8 · '+tahapKurang,
+  '1 Bias HTF '+(biasHTF>0?'naik':biasHTF<0?'turun':'datar')+
+   ' · struktur '+(st.tren>0?'naik':st.tren<0?'turun':'belum jelas')+
+   ' · harga '+Math.round(posisi*100)+'% rentang ('+
+   (posisi<0.5?'discount':'premium')+', equilibrium '+
+   formatHarga(mid)+')',
+  '2 Tarikan '+namaTarget+' '+formatHarga(targetLikuiditas)+
+   jarakPersen(targetLikuiditas)+
+   (narrative?' · narrative '+narrative.kelas:''),
+  '3 Zona '+zona.jenis+' '+formatHarga(zona.bawah)+'–'+
+   formatHarga(zona.atas)+(zona.fresh?' fresh':' tersentuh')+
+   ' · konfluensi '+jenisKonfluensi.join(' + '),
+  '4 Sweep '+(sweep?formatHarga(sweep.ekstrem)+' tembus '+
+   formatHarga(sweep.p)+' tutup kembali masuk':'belum ada')+
+   ' · 5 Konfirmasi '+(konfirmasi?konfirmasi.jenis+' '+
+   formatHarga(x.C[konfirmasi.i]):'belum ada'),
+  '6 Entry '+formatHarga(entry)+' · SL '+formatHarga(sl)+
+   ' (risiko '+formatHarga(risiko)+') · TP1 '+
+   formatHarga(tp1)+' RR 1:'+String(rr1).replace('.',',')+
+   ' · TP2 '+formatHarga(tp2)+' RR 1:'+
+   String(rr2).replace('.',','),
+  'Checklist: '+checklist.map(c=>(c[1]?'✓ ':'✗ ')+c[0])
+   .join(' · '),
+  'Invalidasi: badan candle menembus SL '+formatHarga(sl)+
+   ' (BROKEN) · Alternatif: bila invalidasi tertembus, arah '+
+   (arah>0?'SELL':'BUY')+' baru dipertimbangkan sesudah '+
+   'sweep + konfirmasi berlawanan, bukan dibalik seketika'];
+ return {bentuk:bentuk,rincian:rincian,
+  dataAlc:{arah:arah,valid:valid,verdict:verdict,skor:skor,
+   entry:entry,sl:sl,tp1:tp1,tp2:tp2,iZona:zona.i,
+   zonaAtas:zona.atas,zonaBawah:zona.bawah,
+   jenisZona:zona.jenis,fresh:zona.fresh,sweep:sweep,
+   targetLikuiditas:targetLikuiditas,namaTarget:namaTarget},
   catatan:'ALCHEMIST Setup Gambar '+verdict+' · skor checklist '+
    skor+'/8 · tahap: 1 bias HTF '+
    (biasHTF>0?'naik':biasHTF<0?'turun':'datar')+
@@ -14969,8 +15114,12 @@ hitungBentukIndikator=function(){
       !(hasil.bentuk||[]).length)hasil.catatan=
      REGISTRI_INDIKATOR[id].nama+': belum terbentuk pada candle '+
      'ini (struktur/zona belum ada atau sudah tertembus badan).';
-   if(hasil.catatan)bentuk.push({jenis:'catatan',
-    teks:hasil.catatan,warna:s.warnaNetral,s:s});
+   if(hasil.rincian&&hasil.rincian.length)
+    bentuk.push({jenis:'rincian',baris:hasil.rincian,
+     warna:s.warnaNetral,s:s});
+   if(hasil.catatan&&!hasil.rincian)bentuk.push(
+    {jenis:'catatan',teks:hasil.catatan,
+     warna:s.warnaNetral,s:s});
   }catch(e){
    bentuk.push({jenis:'catatan',
     teks:REGISTRI_INDIKATOR[id].nama+' gagal dihitung: '+
@@ -15022,7 +15171,8 @@ hitungBentukIndikator=function(){
   }
   hasil.push(b);
  }
- if(ikutKonfirmasi&&(bull||bear)){
+ if(ikutKonfirmasi&&(bull||bear)&&
+  !hasil.some(b=>b.jenis==='rincian')){
   const total=bull-bear;
   hasil.push({jenis:'catatan',
    teks:'Konfirmasi gabungan: '+
