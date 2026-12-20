@@ -35,65 +35,44 @@ on_aoi = input.bool(false, "AOI (Area of Interest)", group="Setup")
 on_crt = input.bool(false, "CRT (Candle Range Theory)", group="ICT")
 on_narrative = input.bool(false, "Narrative (External/Internal)", group="ICT")
 on_setup = input.bool(false, "Setup (Entry/SL/TP)", group="Setup")
-on_kom_smc = input.bool(false, "SMC Komunitas (konsep umum)", group="Komunitas")
-on_kom_ob = input.bool(false, "Order Block Komunitas", group="Komunitas")
-on_kom_likuiditas = input.bool(false, "Likuiditas Komunitas", group="Komunitas")
-on_kom_smc_volume = input.bool(false, "SMC + Volume Komunitas", group="Komunitas")
-on_smart_money_kom = input.bool(false, "Smart Money Concepts (buatan sendiri)", group="Komunitas")
-on_ict_kom = input.bool(false, "ICT Concepts (buatan sendiri)", group="Komunitas")
-on_msnr_kom = input.bool(false, "MSNR (buatan sendiri)", group="Komunitas")
-on_volume_profile_kom = input.bool(false, "Volume Profile", group="Komunitas")
-on_market_structure_kom = input.bool(false, "Market Structure", group="Komunitas")
-on_fvg_kom = input.bool(false, "Fair Value Gap", group="Komunitas")
-on_liquidity_sweep_kom = input.bool(false, "Liquidity Sweep", group="Komunitas")
-on_breaker_kom = input.bool(false, "Breaker Block", group="Komunitas")
-on_mitigation_kom = input.bool(false, "Mitigation Block", group="Komunitas")
-on_premium_discount_kom = input.bool(false, "Premium / Discount", group="Komunitas")
-on_killzone_kom = input.bool(false, "Killzone", group="Komunitas")
-on_session_kom = input.bool(false, "Session High/Low", group="Komunitas")
-on_sr_kom = input.bool(false, "Support Resistance Otomatis", group="Komunitas")
-on_trendline_kom = input.bool(false, "Trendline Otomatis", group="Komunitas")
-on_channel_kom = input.bool(false, "Channel Otomatis", group="Komunitas")
-on_harmonic_kom = input.bool(false, "Harmonic Pattern (pendekatan)", group="Komunitas")
-on_elliott_kom = input.bool(false, "Elliott Wave (hitungan sederhana)", group="Komunitas")
-on_wyckoff_kom = input.bool(false, "Wyckoff (pendekatan)", group="Komunitas")
-on_orderflow_delta_kom = input.bool(false, "Order Flow Delta (tick terkumpul)", group="Komunitas")
-on_cumulative_delta_kom = input.bool(false, "Cumulative Delta (tick terkumpul)", group="Komunitas")
-on_footprint_kom = input.bool(false, "Footprint (tick terkumpul)", group="Komunitas")
-on_tpo_kom = input.bool(false, "TPO (tick terkumpul)", group="Komunitas")
-on_heatmap_likuiditas_kom = input.bool(false, "Heatmap Likuiditas (swing)", group="Komunitas")
-on_mtf_bias_kom = input.bool(false, "Multi Timeframe Bias", group="Komunitas")
-on_supply_demand_kom = input.bool(false, "Supply Demand", group="Komunitas")
-on_qm_kom = input.bool(false, "QM (Quasimodo)", group="Komunitas")
-on_cisd_kom = input.bool(false, "CISD", group="Komunitas")
-on_va_kom = input.bool(false, "VA (Value Area)", group="Komunitas")
-on_ocl_kom = input.bool(false, "OCL (Open Close Level)", group="Komunitas")
-on_oc_kom = input.bool(false, "OC (Hidden Base)", group="Komunitas")
-on_classic_a_kom = input.bool(false, "Classic A (Resistance)", group="Komunitas")
-on_classic_v_kom = input.bool(false, "Classic V (Support)", group="Komunitas")
-on_rbs_kom = input.bool(false, "RBS (Resistance Become Support)", group="Komunitas")
-on_sbr_kom = input.bool(false, "SBR (Support Become Resistance)", group="Komunitas")
-on_snr_kom = input.bool(false, "Zona SNR", group="Komunitas")
-on_bpr_kom = input.bool(false, "BPR (Balanced Price Range)", group="Komunitas")
-on_bisi_kom = input.bool(false, "BISI", group="Komunitas")
-on_sibi_kom = input.bool(false, "SIBI", group="Komunitas")
-on_gap_snr_kom = input.bool(false, "Gap SNR", group="Komunitas")
-on_doji_snr_kom = input.bool(false, "Doji SNR", group="Komunitas")
-on_mss_kom = input.bool(false, "MSS (Market Structure Shift)", group="Komunitas")
-on_displacement_kom = input.bool(false, "Displacement", group="Komunitas")
-on_eq_kom = input.bool(false, "EQH / EQL", group="Komunitas")
-on_inducement_kom = input.bool(false, "Inducement (IDM)", group="Komunitas")
-on_protected_kom = input.bool(false, "Protected High/Low", group="Komunitas")
-on_bsl_ssl_kom = input.bool(false, "BSL / SSL", group="Komunitas")
-on_rejection_kom = input.bool(false, "Rejection Block", group="Komunitas")
-on_propulsion_kom = input.bool(false, "Propulsion Block", group="Komunitas")
-on_ifvg_kom = input.bool(false, "IFVG", group="Komunitas")
-on_liquidity_void_kom = input.bool(false, "Liquidity Void", group="Komunitas")
-on_ote_kom = input.bool(false, "OTE 62-79%", group="Komunitas")
-on_konfluensi = input.bool(false, "Konfluensi SMC/ICT/MSNR/CRT", group="Komunitas")
+on_volume_profile_kom = input.bool(false, "Volume Profile", group="Komponen")
+on_market_structure_kom = input.bool(false, "Market Structure", group="Komponen")
+on_fvg_kom = input.bool(false, "Fair Value Gap", group="Komponen")
+on_liquidity_sweep_kom = input.bool(false, "Liquidity Sweep", group="Komponen")
+on_breaker_kom = input.bool(false, "Breaker Block", group="Komponen")
+on_mitigation_kom = input.bool(false, "Mitigation Block", group="Komponen")
+on_premium_discount_kom = input.bool(false, "Premium / Discount", group="Komponen")
+on_supply_demand_kom = input.bool(false, "Supply Demand", group="Komponen")
+on_qm_kom = input.bool(false, "QM (Quasimodo)", group="Komponen")
+on_cisd_kom = input.bool(false, "CISD", group="Komponen")
+on_va_kom = input.bool(false, "VA (Value Area)", group="Komponen")
+on_ocl_kom = input.bool(false, "OCL (Open Close Level)", group="Komponen")
+on_oc_kom = input.bool(false, "OC (Hidden Base)", group="Komponen")
+on_classic_a_kom = input.bool(false, "Classic A (Resistance)", group="Komponen")
+on_classic_v_kom = input.bool(false, "Classic V (Support)", group="Komponen")
+on_rbs_kom = input.bool(false, "RBS (Resistance Become Support)", group="Komponen")
+on_sbr_kom = input.bool(false, "SBR (Support Become Resistance)", group="Komponen")
+on_snr_kom = input.bool(false, "Zona SNR", group="Komponen")
+on_bpr_kom = input.bool(false, "BPR (Balanced Price Range)", group="Komponen")
+on_bisi_kom = input.bool(false, "BISI", group="Komponen")
+on_sibi_kom = input.bool(false, "SIBI", group="Komponen")
+on_gap_snr_kom = input.bool(false, "Gap SNR", group="Komponen")
+on_doji_snr_kom = input.bool(false, "Doji SNR", group="Komponen")
+on_mss_kom = input.bool(false, "MSS (Market Structure Shift)", group="Komponen")
+on_displacement_kom = input.bool(false, "Displacement", group="Komponen")
+on_eq_kom = input.bool(false, "EQH / EQL", group="Komponen")
+on_inducement_kom = input.bool(false, "Inducement (IDM)", group="Komponen")
+on_protected_kom = input.bool(false, "Protected High/Low", group="Komponen")
+on_bsl_ssl_kom = input.bool(false, "BSL / SSL", group="Komponen")
+on_rejection_kom = input.bool(false, "Rejection Block", group="Komponen")
+on_propulsion_kom = input.bool(false, "Propulsion Block", group="Komponen")
+on_ifvg_kom = input.bool(false, "IFVG", group="Komponen")
+on_liquidity_void_kom = input.bool(false, "Liquidity Void", group="Komponen")
+on_ote_kom = input.bool(false, "OTE 62-79%", group="Komponen")
+on_konfluensi = input.bool(false, "Konfluensi SMC/ICT/MSNR/CRT", group="Komponen")
 on_alchemist = input.bool(true, "ALCHEMIST", group="ALCHEMIST")
 
-// ===== The-Think: penandaan lengkap =====
+// ===== The-Think: MAPPING =====
 // THETHINK 2026-12-20 11:31 WIB: indikator baru namanya The-Think,
 // isinya penandaan Key Levels, Support & Resistance, Candle &
 // Price Action, Institutional/Imbalance, Market Structure/
@@ -110,7 +89,6 @@ tt_structure = input.bool(true, "The-Think: Market Structure + Liquidity", group
 tt_session = input.bool(true, "The-Think: Session + Psychological", group="The-Think")
 tt_msnr = input.bool(true, "The-Think: MSNR + singkatan + konsep", group="The-Think")
 tt_execution = input.bool(true, "The-Think: Execution + Advanced Narrative", group="The-Think")
-tt_panel = input.bool(true, "The-Think: panel penandaan", group="The-Think")
 
 atr = math.sum(high - low, 14) / 14
 ph = ta.pivothigh(high, swingLen, swingLen)
@@ -154,8 +132,8 @@ f_zona(on, teks, col, lebarAtr, geser) =>
             if not tembusAtas
                 atas = math.max(lastSH, lastSHBodyTop + atr * lebarAtr * 0.25)
                 bawah = math.min(lastSHBodyBot, lastSH - atr * lebarAtr * 0.25)
-                box.new(lastSHBar, atas, bar_index + zonaKanan, bawah, border_color=color.new(col, 30), bgcolor=color.new(col, 88))
-                label.new(bar_index + zonaKanan - (geser % 6) * 4, atas + atr * 0.12 * (1 + math.floor(geser / 6) % 4), teks, style=label.style_label_down, color=color.new(col, 20), textcolor=color.white, size=size.small)
+                box.new(lastSHBar, atas, bar_index + zonaKanan, bawah, border_color=color.new(col, 30), bgcolor=color.new(col, 92))
+                label.new(bar_index + zonaKanan - (geser % 6) * 4, atas + atr * 0.12 * (1 + math.floor(geser / 6) % 4), "[ " + teks + " ]", style=label.style_label_down, color=color.new(col, 20), textcolor=color.white, size=size.tiny)
         if not na(lastSL) and close - lastSL <= jarakMaks and lastSL <= close + atr
             tembusBawah = false
             for i = 0 to math.min(bar_index - lastSLBar - 1, jendela)
@@ -164,15 +142,71 @@ f_zona(on, teks, col, lebarAtr, geser) =>
             if not tembusBawah
                 atasB = math.max(lastSLBodyTop, lastSL + atr * lebarAtr * 0.25)
                 bawahB = math.min(lastSL, lastSLBodyBot - atr * lebarAtr * 0.25)
-                box.new(lastSLBar, atasB, bar_index + zonaKanan, bawahB, border_color=color.new(col, 30), bgcolor=color.new(col, 88))
-                label.new(bar_index + zonaKanan - (geser % 6) * 4, bawahB - atr * 0.12 * (1 + math.floor(geser / 6) % 4), teks, style=label.style_label_up, color=color.new(col, 20), textcolor=color.white, size=size.small)
+                box.new(lastSLBar, atasB, bar_index + zonaKanan, bawahB, border_color=color.new(col, 30), bgcolor=color.new(col, 92))
+                label.new(bar_index + zonaKanan - (geser % 6) * 4, bawahB - atr * 0.12 * (1 + math.floor(geser / 6) % 4), "[ " + teks + " ]", style=label.style_label_up, color=color.new(col, 20), textcolor=color.white, size=size.tiny)
 f_level(on, teks, harga, col) =>
     if barstate.islast and on and not na(harga)
-        line.new(bar_index - 50, harga, bar_index + 24, harga, color=color.new(col, 20), style=line.style_dashed)
-        label.new(bar_index + 24, harga, teks + " " + str.tostring(harga, format.mintick), style=label.style_label_left, color=color.new(col, 10), textcolor=color.white, size=size.small)
+        line.new(bar_index - 50, harga, bar_index + 24, harga, color=color.new(col, 20))
+        label.new(bar_index - 48, harga, "[ " + teks + " ]", style=label.style_label_right, color=color.new(col, 10), textcolor=color.white, size=size.tiny)
 f_tanda(on, teks, syarat, atas, col) =>
     if dalamJendela and bar_index > last_bar_index - 100 and on and syarat
-        label.new(bar_index, atas ? high : low, teks, style=atas ? label.style_label_down : label.style_label_up, color=color.new(col, 10), textcolor=color.white, size=size.small)
+        label.new(bar_index, atas ? high : low, "[ " + teks + " ]", style=atas ? label.style_label_down : label.style_label_up, color=color.new(col, 10), textcolor=color.white, size=size.tiny)
+
+
+// ===== Pembantu MAPPING The-Think =====
+// Garis/zona tiap komponen di harga yang benar, label kurung
+// kecil di garisnya. Yang tertembus badan candle hilang,
+// pencarian mundur menemukan yang baru berikutnya.
+f_tembus_atas(mulaiBar, harga) =>
+    n = math.max(1, math.min(bar_index - mulaiBar + 1, jendela))
+    ta.highest(close, n) > harga
+f_tembus_bawah(mulaiBar, harga) =>
+    n = math.max(1, math.min(bar_index - mulaiBar + 1, jendela))
+    ta.lowest(close, n) < harga
+f_garis_tt(on, teks, dariBar, harga, col) =>
+    if barstate.islast and on and not na(harga) and not na(dariBar)
+        line.new(dariBar, harga, bar_index + zonaKanan, harga, color=color.new(col, 15))
+        label.new(dariBar + 2, harga, "[ " + teks + " ]", style=label.style_label_right, color=color.new(col, 10), textcolor=color.white, size=size.tiny)
+f_zona_tt(on, teks, dariBar, atas, bawah, col) =>
+    if barstate.islast and on and not na(atas) and not na(bawah) and not na(dariBar)
+        box.new(dariBar, atas, bar_index + zonaKanan, bawah, border_color=color.new(col, 35), bgcolor=color.new(col, 92))
+        label.new(dariBar + 2, atas, "[ " + teks + " ]", style=label.style_label_right, color=color.new(col, 10), textcolor=color.white, size=size.tiny)
+var float[] shHarga = array.new_float()
+var int[] shBar = array.new_int()
+var float[] slHarga = array.new_float()
+var int[] slBar = array.new_int()
+if not na(ph)
+    array.push(shHarga, high[swingLen])
+    array.push(shBar, bar_index - swingLen)
+    if array.size(shHarga) > 60
+        array.shift(shHarga)
+        array.shift(shBar)
+if not na(pl)
+    array.push(slHarga, low[swingLen])
+    array.push(slBar, bar_index - swingLen)
+    if array.size(slHarga) > 60
+        array.shift(slHarga)
+        array.shift(slBar)
+var float breakLevel = na
+var int breakBar = na
+var int breakDariBar = na
+var int breakArah = 0
+var bool breakBalik = false
+var int trenTT = 0
+if not na(lastSH) and close > lastSH and close[1] <= lastSH
+    breakLevel := lastSH
+    breakBar := bar_index
+    breakDariBar := lastSHBar
+    breakArah := 1
+    breakBalik := trenTT < 0
+    trenTT := 1
+if not na(lastSL) and close < lastSL and close[1] >= lastSL
+    breakLevel := lastSL
+    breakBar := bar_index
+    breakDariBar := lastSLBar
+    breakArah := -1
+    breakBalik := trenTT > 0
+    trenTT := -1
 
 // ===== Data timeframe lain, hanya bila indikatornya menyala =====
 htfClose = request.security(syminfo.tickerid, htf, close)
@@ -223,20 +257,12 @@ if dalamJendela
     f_zona(on_blok, "Breaker/Mitigation", color.teal, 0.35, 5)
     f_zona(on_poi, "POI", color.red, 0.15, 6)
     f_zona(on_aoi, "AOI", color.orange, 0.6, 7)
-    f_zona(on_kom_smc, "SMC OB/FVG", color.teal, 0.3, 8)
-    f_zona(on_kom_ob, "OB", color.teal, 0.35, 9)
-    f_zona(on_kom_likuiditas, "BSL/SSL", color.orange, 0.1, 10)
-    f_zona(on_kom_smc_volume, "SMC+Vol", color.teal, 0.3, 11)
-    f_zona(on_smart_money_kom, "OB/FVG", color.teal, 0.3, 12)
-    f_zona(on_ict_kom, "Sweep/FVG", color.blue, 0.3, 13)
-    f_zona(on_msnr_kom, "SNR", color.lime, 0.3, 14)
     f_zona(on_market_structure_kom, "BOS/CHoCH", color.gray, 0.1, 15)
     f_zona(on_fvg_kom, "FVG", color.teal, 0.2, 16)
     f_zona(on_liquidity_sweep_kom, "Sweep", color.orange, 0.1, 17)
     f_zona(on_breaker_kom, "Breaker", color.purple, 0.35, 18)
     f_zona(on_mitigation_kom, "Mitigation", color.purple, 0.35, 19)
     f_zona(on_premium_discount_kom, "Premium/Discount", color.gray, 0.5, 20)
-    f_zona(on_sr_kom, "SR", color.yellow, 0.2, 21)
     f_zona(on_supply_demand_kom, "Supply/Demand", color.red, 0.5, 22)
     f_zona(on_qm_kom, "QM", color.purple, 0.15, 23)
     f_zona(on_va_kom, "VA", color.orange, 0.4, 24)
@@ -264,18 +290,7 @@ if dalamJendela
     f_zona(on_liquidity_void_kom, "Liquidity Void", color.gray, 0.4, 46)
     f_zona(on_ote_kom, "OTE 62-79%", color.yellow, 0.4, 47)
     f_zona(on_cisd_kom, "CISD", color.blue, 0.05, 48)
-    f_zona(on_heatmap_likuiditas_kom, "Heatmap Likuiditas", color.orange, 0.5, 49)
     f_zona(on_volume_profile_kom, "VA POC approx", color.orange, 0.4, 50)
-    f_zona(on_footprint_kom, "Footprint approx vol", color.gray, 0.3, 51)
-    f_zona(on_tpo_kom, "TPO approx", color.gray, 0.4, 52)
-    f_zona(on_orderflow_delta_kom, "Delta approx vol", color.blue, 0.2, 53)
-    f_zona(on_cumulative_delta_kom, "Cum Delta approx", color.blue, 0.2, 54)
-    f_zona(on_harmonic_kom, "Harmonic approx", color.purple, 0.2, 55)
-    f_zona(on_elliott_kom, "Elliott approx", color.yellow, 0.1, 56)
-    f_zona(on_wyckoff_kom, "Wyckoff approx", color.gray, 0.3, 57)
-    f_zona(on_channel_kom, "Channel", color.gray, 0.6, 58)
-    f_zona(on_trendline_kom, "Trendline", color.yellow, 0.05, 59)
-    f_zona(on_mtf_bias_kom, "Bias HTF", color.blue, 0.1, 60)
     f_tanda(on_liquidity_sweep_kom, "Sweep", sweepSell, true, color.orange)
     f_tanda(on_liquidity_sweep_kom, "Sweep", sweepBuy, false, color.orange)
     f_tanda(on_displacement_kom, "Displacement", dispUp or dispDn, dispDn, color.orange)
@@ -305,19 +320,14 @@ if dalamJendela
     jamWIB = hour(time, "Asia/Jakarta")
     killzone = (jamWIB >= 14 and jamWIB < 17) or (jamWIB >= 19 and jamWIB < 23)
     f_tanda(on_session, "Killzone WIB", killzone and not killzone[1], true, color.fuchsia)
-    f_tanda(on_killzone_kom, "Killzone", killzone and not killzone[1], true, color.fuchsia)
-    f_tanda(on_session_kom, "Sesi", jamWIB != jamWIB[1] and (jamWIB == 7 or jamWIB == 14 or jamWIB == 19), true, color.aqua)
 
 if barstate.islast and on_narrative
-    label.new(bar_index + 24, close, biasBuy ? "Narrative: External to Internal (bias naik)" : "Narrative: External to Internal (bias turun)", style=label.style_label_left, color=color.purple, textcolor=color.white, size=size.small)
-if barstate.islast and on_mtf_bias_kom
-    label.new(bar_index + 24, close, biasBuy ? "Bias HTF naik" : "Bias HTF turun", style=label.style_label_left, color=color.blue, textcolor=color.white, size=size.small)
+    label.new(bar_index + 24, close, biasBuy ? "[ NARRATIVE EXTERNAL TO INTERNAL ]" : "[ NARRATIVE EXTERNAL TO INTERNAL ]", style=label.style_label_left, color=color.purple, textcolor=color.white, size=size.tiny)
 if barstate.islast and on_konfluensi
     skorKonf = (biasBuy ? 2 : -2) + (sweptBuy ? 2 : sweptSell ? -2 : 0) + (confirmBuy ? 2 : confirmSell ? -2 : 0) + (bullFVG ? 1 : bearFVG ? -1 : 0) + (dispUp ? 1 : dispDn ? -1 : 0)
-    label.new(bar_index + 24, close, "Konfluensi skor " + str.tostring(skorKonf) + (skorKonf > 0 ? " condong BUY" : skorKonf < 0 ? " condong SELL" : " netral"), style=label.style_label_left, color=color.fuchsia, textcolor=color.white, size=size.small)
+    label.new(bar_index + 24, close, "[ KONFLUENSI " + str.tostring(skorKonf) + (skorKonf > 0 ? " condong BUY ]" : skorKonf < 0 ? " condong SELL ]" : " netral ]"), style=label.style_label_left, color=color.fuchsia, textcolor=color.white, size=size.tiny)
 
 // ===== ALCHEMIST lengkap + VA, hanya candle terakhir =====
-var table panelSetup = table.new(position.top_right, 2, 11, bgcolor=color.new(color.black, 20))
 if barstate.islast and on_va_kom
     pocPrice = close
     maxVol = 0.0
@@ -335,7 +345,7 @@ if barstate.islast and on_va_kom
     line.new(bar_index - vaLen, vah, bar_index + zonaKanan, vah, color=color.new(color.orange, 20), style=line.style_dashed)
     line.new(bar_index - vaLen, pocPrice, bar_index + zonaKanan, pocPrice, color=color.new(color.orange, 0), width=2)
     line.new(bar_index - vaLen, val, bar_index + zonaKanan, val, color=color.new(color.orange, 20), style=line.style_dashed)
-    label.new(bar_index + zonaKanan, pocPrice, "VA POC " + str.tostring(pocPrice, format.mintick), style=label.style_label_left, color=color.new(color.orange, 10), textcolor=color.white, size=size.small)
+    label.new(bar_index + zonaKanan, pocPrice, "[ POC ]", style=label.style_label_left, color=color.new(color.orange, 10), textcolor=color.white, size=size.tiny)
 if barstate.islast and (on_setup or on_alchemist) and not na(lastSH) and not na(lastSL)
     biasSell = htfClose < htfOpen
     buyMode = arahInput == "Beli saja" ? true : arahInput == "Jual saja" ? false : biasBuy
@@ -388,132 +398,254 @@ if barstate.islast and (on_setup or on_alchemist) and not na(lastSH) and not na(
         line.new(x1, tp2, x2, tp2, color=color.new(color.teal, 10), style=line.style_dotted)
         line.new(bar_index, entry, x2, tp2, color=color.new(color.gray, 20), style=line.style_dashed)
         if tampilLabel
-            label.new(x1, entry, "1 Bias HTF " + (buyMode ? "naik" : "turun"), style=label.style_label_right, color=colDir, textcolor=color.white, size=size.small)
-            label.new(x2, nz(targetLiq, tp2), "2 Tarikan " + str.tostring(nz(targetLiq, tp2), format.mintick), style=label.style_label_left, color=colDir, textcolor=color.white, size=size.small)
-            label.new(x1, zoneTop, "3 " + zoneName + " / POI / AOI", style=label.style_label_right, color=color.new(color.yellow, 10), textcolor=color.black, size=size.small)
-            label.new(bar_index, buyMode ? low : high, swept ? "4 Sweep SWEPT" : "4 Sweep belum", style=buyMode ? label.style_label_up : label.style_label_down, color=color.new(color.orange, 10), textcolor=color.white, size=size.small)
-            label.new(bar_index, close, confirmed ? "5 Konfirmasi" : "5 Konfirmasi belum", style=label.style_label_left, color=color.new(color.purple, 10), textcolor=color.white, size=size.small)
-            label.new(x1, entry, "6 Entry retest " + dirTxt + " skor " + str.tostring(score) + "/8", style=label.style_label_right, color=colDir, textcolor=color.white, size=size.small)
-            label.new(x2, entry, "Entry " + str.tostring(entry, format.mintick), style=label.style_label_left, color=color.blue, textcolor=color.white, size=size.small)
-            label.new(x2, sl, "SL " + str.tostring(sl, format.mintick), style=label.style_label_left, color=color.red, textcolor=color.white, size=size.small)
-            label.new(x2, tp1, "TP1 " + str.tostring(tp1, format.mintick), style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.small)
-            label.new(x2, tp2, "TP2 " + str.tostring(tp2, format.mintick), style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.small)
+            label.new(x1, entry, "1 Bias HTF " + (buyMode ? "naik" : "turun"), style=label.style_label_right, color=colDir, textcolor=color.white, size=size.tiny)
+            label.new(x2, nz(targetLiq, tp2), "2 Tarikan " + str.tostring(nz(targetLiq, tp2), format.mintick), style=label.style_label_left, color=colDir, textcolor=color.white, size=size.tiny)
+            label.new(x1, zoneTop, "3 " + zoneName + " / POI / AOI", style=label.style_label_right, color=color.new(color.yellow, 10), textcolor=color.black, size=size.tiny)
+            label.new(bar_index, buyMode ? low : high, swept ? "4 Sweep SWEPT" : "4 Sweep belum", style=buyMode ? label.style_label_up : label.style_label_down, color=color.new(color.orange, 10), textcolor=color.white, size=size.tiny)
+            label.new(bar_index, close, confirmed ? "5 Konfirmasi" : "5 Konfirmasi belum", style=label.style_label_left, color=color.new(color.purple, 10), textcolor=color.white, size=size.tiny)
+            label.new(x1, entry, "6 Entry retest " + dirTxt + " skor " + str.tostring(score) + "/8", style=label.style_label_right, color=colDir, textcolor=color.white, size=size.tiny)
+            label.new(x2, entry, "Entry " + str.tostring(entry, format.mintick), style=label.style_label_left, color=color.blue, textcolor=color.white, size=size.tiny)
+            label.new(x2, sl, "SL " + str.tostring(sl, format.mintick), style=label.style_label_left, color=color.red, textcolor=color.white, size=size.tiny)
+            label.new(x2, tp1, "TP1 " + str.tostring(tp1, format.mintick), style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.tiny)
+            label.new(x2, tp2, "TP2 " + str.tostring(tp2, format.mintick), style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.tiny)
         if tampilPanel
-            table.cell(panelSetup, 0, 0, "ALCHEMIST", text_color=color.white)
-            table.cell(panelSetup, 1, 0, dirTxt + " " + str.tostring(score) + "/8", text_color=color.white)
-            table.cell(panelSetup, 0, 1, "1 Bias HTF", text_color=color.white)
-            table.cell(panelSetup, 1, 1, buyMode ? "naik" : "turun", text_color=color.white)
-            table.cell(panelSetup, 0, 2, "2 Tarikan", text_color=color.white)
-            table.cell(panelSetup, 1, 2, str.tostring(nz(targetLiq, tp2), format.mintick), text_color=color.white)
-            table.cell(panelSetup, 0, 3, "3 Zona", text_color=color.white)
-            table.cell(panelSetup, 1, 3, zoneName, text_color=color.white)
-            table.cell(panelSetup, 0, 4, "4 Sweep", text_color=color.white)
-            table.cell(panelSetup, 1, 4, swept ? "SWEPT" : "belum", text_color=color.white)
-            table.cell(panelSetup, 0, 5, "5 Konfirmasi", text_color=color.white)
-            table.cell(panelSetup, 1, 5, confirmed ? "ya" : "belum", text_color=color.white)
-            table.cell(panelSetup, 0, 6, "Entry", text_color=color.white)
-            table.cell(panelSetup, 1, 6, str.tostring(entry, format.mintick), text_color=color.white)
-            table.cell(panelSetup, 0, 7, "SL", text_color=color.white)
-            table.cell(panelSetup, 1, 7, str.tostring(sl, format.mintick), text_color=color.white)
-            table.cell(panelSetup, 0, 8, "TP1", text_color=color.white)
-            table.cell(panelSetup, 1, 8, str.tostring(tp1, format.mintick), text_color=color.white)
-            table.cell(panelSetup, 0, 9, "TP2", text_color=color.white)
-            table.cell(panelSetup, 1, 9, str.tostring(tp2, format.mintick), text_color=color.white)
-            table.cell(panelSetup, 0, 10, "Catatan", text_color=color.white)
-            table.cell(panelSetup, 1, 10, "analisis saja", text_color=color.white)
-
-// ===== The-Think digambar hanya di candle terakhir =====
-var table panelTheThink = table.new(position.bottom_right, 2, 10, bgcolor=color.new(color.black, 20))
+            label.new(x1, entry, "[ ALCHEMIST " + dirTxt + " " + str.tostring(score) + "/8 ]", style=label.style_label_right, color=colDir, textcolor=color.white, size=size.tiny)
+// ===== The-Think MAPPING, hanya candle terakhir =====
+// Bukan panel daftar: garis/zona tiap komponen (QM, OCL, POI,
+// AOI, OB, FVG, VA, SNR, RBS, SBR, DBR, RBD, DBD, IDM, BOS,
+// CHOCH, MSS, EQH, EQL, BSL, SSL, BB, MB, IFVG, CISD, BMS,
+// Key Levels, sesi, MSNR) di harga yang benar, label kurung
+// kecil di garisnya, lingkaran Fibonacci + quarter + cycle
+// area. Yang tertembus badan hilang, cari yang baru.
 if barstate.islast and on_thethink and not na(lastSH) and not na(lastSL)
     ttMid = (lastSH + lastSL) / 2
     ttRange = math.max(lastSH - lastSL, atr)
-    ttPos = math.max(0, math.min(1, (close - lastSL) / ttRange))
     ttMag = math.pow(10, math.floor(math.log10(math.abs(close))) - 1)
     ttRound = math.round(close / ttMag) * ttMag
     ttQuarter = math.round(close / (ttMag / 4)) * (ttMag / 4)
     ttBig = math.round(close / (ttMag * 10)) * (ttMag * 10)
-    jamTT = hour(time, "Asia/Jakarta")
-    ttKill = (jamTT >= 14 and jamTT < 17) or (jamTT >= 19 and jamTT < 23)
+    // Swing fresh: mundur sampai yang belum tertembus badan
+    float hiFresh = na
+    int hiFreshBar = na
+    float loFresh = na
+    int loFreshBar = na
+    float hiLama = na
+    int hiLamaBar = na
+    float loLama = na
+    int loLamaBar = na
+    for k = array.size(shHarga) - 1 to 0
+        if na(hiFresh) and not f_tembus_atas(array.get(shBar, k) + 1, array.get(shHarga, k))
+            hiFresh := array.get(shHarga, k)
+            hiFreshBar := array.get(shBar, k)
+        else if not na(hiFresh) and na(hiLama) and not f_tembus_atas(array.get(shBar, k) + 1, array.get(shHarga, k))
+            hiLama := array.get(shHarga, k)
+            hiLamaBar := array.get(shBar, k)
+    for k = array.size(slHarga) - 1 to 0
+        if na(loFresh) and not f_tembus_bawah(array.get(slBar, k) + 1, array.get(slHarga, k))
+            loFresh := array.get(slHarga, k)
+            loFreshBar := array.get(slBar, k)
+        else if not na(loFresh) and na(loLama) and not f_tembus_bawah(array.get(slBar, k) + 1, array.get(slHarga, k))
+            loLama := array.get(slHarga, k)
+            loLamaBar := array.get(slBar, k)
+    // OB fresh + BB/MB + POI/AOI: displacement, candle lawan
+    // sebelumnya, badan belum menembus sisi jauh zona.
+    float obAtas = na
+    float obBawah = na
+    int obBar = na
+    int obArah = 0
+    float bbAtas = na
+    float bbBawah = na
+    int bbBar = na
+    for i = 1 to 140
+        dispUpI = close[i - 1] > open[i - 1] and close[i - 1] - open[i - 1] > atr * 0.8
+        dispDnI = close[i - 1] < open[i - 1] and open[i - 1] - close[i - 1] > atr * 0.8
+        if na(obAtas) and dispUpI and close[i] < open[i] and not f_tembus_bawah(bar_index - i + 1, low[i])
+            obAtas := high[i]
+            obBawah := low[i]
+            obBar := bar_index - i
+            obArah := 1
+        if na(obAtas) and dispDnI and close[i] > open[i] and not f_tembus_atas(bar_index - i + 1, high[i])
+            obAtas := high[i]
+            obBawah := low[i]
+            obBar := bar_index - i
+            obArah := -1
+        if na(bbAtas) and dispUpI and close[i] < open[i] and f_tembus_bawah(bar_index - i + 1, low[i]) and not f_tembus_atas(bar_index - i + 1, high[i])
+            bbAtas := high[i]
+            bbBawah := low[i]
+            bbBar := bar_index - i
+        if na(bbAtas) and dispDnI and close[i] > open[i] and f_tembus_atas(bar_index - i + 1, high[i]) and not f_tembus_bawah(bar_index - i + 1, low[i])
+            bbAtas := high[i]
+            bbBawah := low[i]
+            bbBar := bar_index - i
+    // FVG fresh + IFVG
+    float fvgAtas = na
+    float fvgBawah = na
+    int fvgBar = na
+    float ifvgAtas = na
+    float ifvgBawah = na
+    int ifvgBar = na
+    for i = 1 to 140
+        bullI = low[i - 1] > high[i + 1]
+        bearI = high[i - 1] < low[i + 1]
+        if na(fvgAtas) and bullI and not f_tembus_bawah(bar_index - i + 1, high[i + 1])
+            fvgAtas := low[i - 1]
+            fvgBawah := high[i + 1]
+            fvgBar := bar_index - i
+        if na(fvgAtas) and bearI and not f_tembus_atas(bar_index - i + 1, low[i + 1])
+            fvgAtas := low[i + 1]
+            fvgBawah := high[i - 1]
+            fvgBar := bar_index - i
+        if na(ifvgAtas) and bullI and f_tembus_bawah(bar_index - i + 1, high[i + 1]) and not f_tembus_atas(bar_index - i + 1, low[i - 1])
+            ifvgAtas := low[i - 1]
+            ifvgBawah := high[i + 1]
+            ifvgBar := bar_index - i
+        if na(ifvgAtas) and bearI and f_tembus_atas(bar_index - i + 1, low[i + 1]) and not f_tembus_bawah(bar_index - i + 1, high[i - 1])
+            ifvgAtas := low[i + 1]
+            ifvgBawah := high[i - 1]
+            ifvgBar := bar_index - i
+    // OCL fresh: open/close candle displacement terakhir yang
+    // badannya belum tertembus balik.
+    int oclBar = na
+    float oclOpen = na
+    float oclClose = na
+    for i = 0 to 160
+        if na(oclOpen) and math.abs(close[i] - open[i]) > atr * 0.45
+            jauh = close[i] > open[i] ? math.min(open[i], close[i]) : math.max(open[i], close[i])
+            tembus = close[i] > open[i] ? f_tembus_bawah(bar_index - i + 1, jauh) : f_tembus_atas(bar_index - i + 1, jauh)
+            if not tembus
+                oclBar := bar_index - i
+                oclOpen := open[i]
+                oclClose := close[i]
+    // DBR/RBD/DBD fresh: base kecil lalu displacement keluar
+    float dbrAtas = na
+    float dbrBawah = na
+    int dbrBar = na
+    float rbdAtas = na
+    float rbdBawah = na
+    int rbdBar = na
+    float dbdAtas = na
+    float dbdBawah = na
+    int dbdBar = na
+    for i = 1 to 160
+        if math.abs(close[i] - open[i]) <= atr * 0.5 and math.abs(close[i - 1] - open[i - 1]) > atr * 0.7
+            masukNaik = close[i + 1] > open[i + 1]
+            keluarNaik = close[i - 1] > open[i - 1]
+            if na(dbrAtas) and not masukNaik and keluarNaik and not f_tembus_bawah(bar_index - i + 1, low[i])
+                dbrAtas := high[i]
+                dbrBawah := low[i]
+                dbrBar := bar_index - i
+            if na(rbdAtas) and masukNaik and not keluarNaik and not f_tembus_atas(bar_index - i + 1, high[i])
+                rbdAtas := high[i]
+                rbdBawah := low[i]
+                rbdBar := bar_index - i
+            if na(dbdAtas) and not masukNaik and not keluarNaik and not f_tembus_atas(bar_index - i + 1, high[i])
+                dbdAtas := high[i]
+                dbdBawah := low[i]
+                dbdBar := bar_index - i
+    // VA: POC/VAH/VAL dari volume candle tampil
+    pocTT = close
+    maxVolTT = 0.0
+    rangeHighTT = high
+    rangeLowTT = low
+    for i = 0 to vaLen - 1
+        if nz(volume[i]) > maxVolTT
+            maxVolTT := nz(volume[i])
+            pocTT := close[i]
+        if not na(high[i])
+            rangeHighTT := math.max(rangeHighTT, high[i])
+            rangeLowTT := math.min(rangeLowTT, low[i])
+    vahTT = math.min(rangeHighTT, pocTT + (rangeHighTT - rangeLowTT) * 0.35)
+    valTT = math.max(rangeLowTT, pocTT - (rangeHighTT - rangeLowTT) * 0.35)
+    breakFresh = not na(breakLevel) and not (breakArah > 0 ? f_tembus_bawah(breakBar + 1, breakLevel) : f_tembus_atas(breakBar + 1, breakLevel))
     if tt_keylevels
-        f_level(true, "Major/External/Range High", lastSH, color.red)
-        f_level(true, "Major/External/Range Low", lastSL, color.teal)
-        f_level(true, "Minor/Swing/Resistance/BSL", lastSH, color.red)
-        f_level(true, "Minor/Swing/Support/SSL", lastSL, color.teal)
-        f_level(true, "Old High", prevSH, color.red)
-        f_level(true, "Old Low", prevSL, color.teal)
-        f_level(true, "Protected/Strong High", biasBuy ? na : lastSH, color.red)
-        f_level(true, "Protected/Strong Low", biasBuy ? lastSL : na, color.teal)
-        f_level(true, "Weak High/EQH", math.abs(lastSH - nz(prevSH, lastSH)) <= atr * 0.35 ? lastSH : na, color.orange)
-        f_level(true, "Weak Low/EQL", math.abs(lastSL - nz(prevSL, lastSL)) <= atr * 0.35 ? lastSL : na, color.orange)
-        f_level(true, "Key Level/POI", ttMid, color.yellow)
-        box.new(lastSHBar, lastSH, bar_index + zonaKanan, lastSHBodyBot, border_color=color.new(color.red, 40), bgcolor=color.new(color.red, 88))
-        label.new(bar_index + zonaKanan, lastSH, "Supply Zone/SBR/Rejection Zone", style=label.style_label_left, color=color.red, textcolor=color.white, size=size.small)
-        box.new(lastSLBar, lastSLBodyTop, bar_index + zonaKanan, lastSL, border_color=color.new(color.teal, 40), bgcolor=color.new(color.teal, 88))
-        label.new(bar_index + zonaKanan, lastSL, "Demand Zone/RBS/Reaction Zone", style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.small)
-    if tt_priceaction
-        label.new(bar_index, high, close >= open ? "Bullish Candle/Price Action naik" : "Bearish Candle/Price Action turun", style=label.style_label_down, color=close >= open ? color.teal : color.red, textcolor=color.white, size=size.small)
-        label.new(bar_index, low, "Candle Structure Body " + str.tostring(math.abs(close - open), format.mintick) + " Wick " + str.tostring(high - math.max(open, close), format.mintick) + "/" + str.tostring(math.min(open, close) - low, format.mintick), style=label.style_label_up, color=color.gray, textcolor=color.white, size=size.small)
-        if high - math.max(open, close) > math.abs(close - open) * 1.5 or math.min(open, close) - low > math.abs(close - open) * 1.5
-            label.new(bar_index, high, "Reaction/Rejection", style=label.style_label_down, color=color.orange, textcolor=color.white, size=size.small)
+        f_garis_tt(true, "MAJOR LEVEL", hiFreshBar, hiFresh, color.red)
+        f_garis_tt(true, "MAJOR LEVEL", loFreshBar, loFresh, color.teal)
+        f_garis_tt(true, "OLD HIGH", hiLamaBar, hiLama, color.red)
+        f_garis_tt(true, "OLD LOW", loLamaBar, loLama, color.teal)
+        f_garis_tt(true, "SWING HIGH / RESISTANCE / BSL", hiFreshBar, hiFresh, color.red)
+        f_garis_tt(true, "SWING LOW / SUPPORT / SSL", loFreshBar, loFresh, color.teal)
+        f_garis_tt(true, "SNR", hiFreshBar, hiFresh, color.yellow)
+        f_garis_tt(true, "SNR", loFreshBar, loFresh, color.yellow)
+        f_garis_tt(true, "EQH", math.abs(nz(hiFresh) - nz(hiLama)) <= atr * 0.35 ? hiFreshBar : na, math.abs(nz(hiFresh) - nz(hiLama)) <= atr * 0.35 ? hiFresh : na, color.orange)
+        f_garis_tt(true, "EQL", math.abs(nz(loFresh) - nz(loLama)) <= atr * 0.35 ? loFreshBar : na, math.abs(nz(loFresh) - nz(loLama)) <= atr * 0.35 ? loFresh : na, color.orange)
+        if breakFresh and breakArah > 0
+            f_garis_tt(true, "RBS", breakDariBar, breakLevel, color.teal)
+        if breakFresh and breakArah < 0
+            f_garis_tt(true, "SBR", breakDariBar, breakLevel, color.red)
     if tt_institutional
-        box.new(lastSHBar, lastSHBodyTop, bar_index + zonaKanan, lastSHBodyBot, border_color=color.new(color.red, 30), bgcolor=color.new(color.red, 85))
-        label.new(bar_index + zonaKanan, lastSHBodyTop, "OB/BB/MB/Rejection/Propulsion/Supply/Origin/Decision/Extreme", style=label.style_label_left, color=color.red, textcolor=color.white, size=size.small)
-        box.new(lastSLBar, lastSLBodyTop, bar_index + zonaKanan, lastSLBodyBot, border_color=color.new(color.teal, 30), bgcolor=color.new(color.teal, 85))
-        label.new(bar_index + zonaKanan, lastSLBodyBot, "OB/BB/MB/Demand/Origin/Decision/Extreme", style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.small)
-        if bullFVG or bearFVG
-            label.new(bar_index, bullFVG ? low : high, "FVG/Imbalance/Gap Zone", style=bullFVG ? label.style_label_up : label.style_label_down, color=color.fuchsia, textcolor=color.white, size=size.small)
-        if dispUp or dispDn
-            label.new(bar_index, close, "Displacement/Price Inefficiency/Liquidity Void/Volume Imbalance/IFVG", style=label.style_label_left, color=color.orange, textcolor=color.white, size=size.small)
+        f_zona_tt(true, "OB", obBar, obAtas, obBawah, obArah > 0 ? color.teal : color.red)
+        f_zona_tt(true, "POI", obBar, obAtas, obBawah, color.yellow)
+        f_zona_tt(true, "AOI", obBar, nz(obAtas) + atr * 0.8, nz(obBawah) - atr * 0.8, color.orange)
+        f_zona_tt(true, obArah > 0 ? "DEMAND" : "SUPPLY", obBar, obAtas, obBawah, obArah > 0 ? color.teal : color.red)
+        f_zona_tt(true, "BB", bbBar, bbAtas, bbBawah, color.purple)
+        f_zona_tt(true, "MB", bbBar, bbAtas, bbBawah, color.purple)
+        f_zona_tt(true, "FVG", fvgBar, fvgAtas, fvgBawah, color.teal)
+        f_zona_tt(true, "IFVG", ifvgBar, ifvgAtas, ifvgBawah, color.red)
+        f_garis_tt(true, "VAH", bar_index - vaLen, vahTT, color.orange)
+        f_garis_tt(true, "POC", bar_index - vaLen, pocTT, color.orange)
+        f_garis_tt(true, "VAL", bar_index - vaLen, valTT, color.orange)
     if tt_structure
-        box.new(math.min(lastSHBar, lastSLBar), lastSH, bar_index + zonaKanan, lastSL, border_color=color.new(color.gray, 60), bgcolor=color.new(color.gray, 95))
-        label.new(bar_index + zonaKanan, ttMid, "Dealing Range/Internal-External/Liquidity Pool/Resting-Engineered/Stop Cluster/IDM", style=label.style_label_left, color=color.gray, textcolor=color.white, size=size.small)
-        f_level(true, "EQH/BSL", lastSH, color.orange)
-        f_level(true, "EQL/SSL", lastSL, color.orange)
-    if tt_session
-        f_level(true, "Asian/London/NY High + Session Liquidity", lastSH, color.aqua)
-        f_level(true, "Asian/London/NY Low + Session Liquidity", lastSL, color.aqua)
-        f_level(true, "Midnight/Daily Open", dailyOpen, color.yellow)
-        f_level(true, "Weekly Open", weeklyOpen, color.yellow)
-        f_level(true, "Monthly Open", monthlyOpen, color.yellow)
-        f_level(true, "PDH", pdh, color.yellow)
-        f_level(true, "PDL", pdl, color.yellow)
-        f_level(true, "PWH", pwh, color.yellow)
-        f_level(true, "PWL", pwl, color.yellow)
-        f_level(true, "Big Figure", ttBig, color.purple)
-        f_level(true, "Round Number", ttRound, color.purple)
-        f_level(true, "Quarter Level", ttQuarter, color.purple)
-        box.new(bar_index - 50, lastSH, bar_index + zonaKanan, ttMid, border_color=color.new(color.red, 70), bgcolor=color.new(color.red, 94))
-        label.new(bar_index + zonaKanan, (lastSH + ttMid) / 2, "Premium", style=label.style_label_left, color=color.red, textcolor=color.white, size=size.small)
-        box.new(bar_index - 50, ttMid, bar_index + zonaKanan, lastSL, border_color=color.new(color.teal, 70), bgcolor=color.new(color.teal, 94))
-        label.new(bar_index + zonaKanan, (ttMid + lastSL) / 2, "Discount", style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.small)
-        f_level(true, "Equilibrium", ttMid, color.yellow)
-    if tt_msnr
-        label.new(bar_index + zonaKanan, close, "MSNR Pool/Session/Asian Range/London-NY Open/Refinement/Confirmation-Sniper/Scalping-Intraday-Swing-Position", style=label.style_label_left, color=color.lime, textcolor=color.black, size=size.small)
-        label.new(bar_index, high, "OCL RBS DBR RBD DBD SBR IDM BOS CHOCH MSS EQH EQL SSL BSL OB BB MB IFVG FVG POI PD Array SMT* AMD CISD QM BMS HTF LTF", style=label.style_label_down, color=color.lime, textcolor=color.black, size=size.small)
-        label.new(bar_index, low, "Sweep Grab Mitigation Imbalance Expansion Consolidation Manipulation Distribution Accumulation Reaccumulation Retracement Continuation Reversal Turtle Soup Judas Killzone Wyckoff Spring Upthrust UTAD Compression Repricing Stop Hunt Fakeout Trap Momentum Shift", style=label.style_label_up, color=color.lime, textcolor=color.black, size=size.small)
+        f_garis_tt(true, "IDM", biasBuy ? hiFreshBar : loFreshBar, biasBuy ? hiFresh : loFresh, color.orange)
+        if breakFresh
+            f_garis_tt(true, "BOS", breakDariBar, breakLevel, breakArah > 0 ? color.teal : color.red)
+            f_garis_tt(true, "MSS", breakDariBar, breakLevel, color.blue)
+            f_garis_tt(true, "BMS", breakDariBar, breakLevel, color.gray)
+            if breakBalik
+                f_garis_tt(true, "CHOCH", breakDariBar, breakLevel, color.purple)
+                f_garis_tt(true, "QM", breakDariBar, breakLevel, color.purple)
+                f_zona_tt(true, "QM", breakDariBar, breakLevel + atr * 0.15, breakLevel - atr * 0.15, color.purple)
+        // QM bahu kanan gagal: swing terakhir lebih rendah/tinggi
+        // dari swing sebelumnya dan belum tertembus badan.
+        if not na(prevSH) and lastSH < prevSH and not f_tembus_atas(lastSHBar + 1, lastSH)
+            f_garis_tt(true, "QM", lastSHBar, lastSH, color.purple)
+            f_zona_tt(true, "QM", lastSHBar, lastSH + atr * 0.15, lastSH - atr * 0.15, color.purple)
+        if not na(prevSL) and lastSL > prevSL and not f_tembus_bawah(lastSLBar + 1, lastSL)
+            f_garis_tt(true, "QM", lastSLBar, lastSL, color.purple)
+            f_zona_tt(true, "QM", lastSLBar, lastSL + atr * 0.15, lastSL - atr * 0.15, color.purple)
         if sweepSell or sweepBuy
-            label.new(bar_index, sweepSell ? high : low, "Sweep/Grab/Stop Hunt/Fakeout/Trap/Turtle Soup" + (ttKill ? "/Judas Swing/Killzone" : ""), style=sweepSell ? label.style_label_down : label.style_label_up, color=color.orange, textcolor=color.white, size=size.small)
+            label.new(bar_index, sweepSell ? high : low, "[ LIQUIDITY SWEEP ]", style=sweepSell ? label.style_label_down : label.style_label_up, color=color.orange, textcolor=color.white, size=size.tiny)
+        box.new(math.min(nz(hiFreshBar, bar_index - 50), nz(loFreshBar, bar_index - 50)), nz(hiFresh, lastSH), bar_index + zonaKanan, nz(loFresh, lastSL), border_color=color.new(color.gray, 60), bgcolor=color.new(color.gray, 96))
+        label.new(bar_index - 48, ttMid, "[ DEALING RANGE ]", style=label.style_label_right, color=color.gray, textcolor=color.white, size=size.tiny)
+    if tt_session
+        f_garis_tt(true, "PDH", bar_index - 50, pdh, color.yellow)
+        f_garis_tt(true, "PDL", bar_index - 50, pdl, color.yellow)
+        f_garis_tt(true, "PWH", bar_index - 50, pwh, color.yellow)
+        f_garis_tt(true, "PWL", bar_index - 50, pwl, color.yellow)
+        f_garis_tt(true, "DAILY OPEN", bar_index - 50, dailyOpen, color.yellow)
+        f_garis_tt(true, "WEEKLY OPEN", bar_index - 50, weeklyOpen, color.yellow)
+        f_garis_tt(true, "MONTHLY OPEN", bar_index - 50, monthlyOpen, color.yellow)
+        f_garis_tt(true, "BIG FIGURE", bar_index - 50, ttBig, color.purple)
+        f_garis_tt(true, "ROUND NUMBER", bar_index - 50, ttRound, color.purple)
+        f_garis_tt(true, "QUARTER LEVEL", bar_index - 50, ttQuarter, color.purple)
+        f_garis_tt(true, "EQUILIBRIUM", bar_index - 50, ttMid, color.yellow)
+        box.new(bar_index - 50, nz(hiFresh, lastSH), bar_index + zonaKanan, ttMid, border_color=color.new(color.red, 75), bgcolor=color.new(color.red, 95))
+        label.new(bar_index - 48, (nz(hiFresh, lastSH) + ttMid) / 2, "[ PREMIUM ]", style=label.style_label_right, color=color.red, textcolor=color.white, size=size.tiny)
+        box.new(bar_index - 50, ttMid, bar_index + zonaKanan, nz(loFresh, lastSL), border_color=color.new(color.teal, 75), bgcolor=color.new(color.teal, 95))
+        label.new(bar_index - 48, (ttMid + nz(loFresh, lastSL)) / 2, "[ DISCOUNT ]", style=label.style_label_right, color=color.teal, textcolor=color.white, size=size.tiny)
+    if tt_msnr
+        f_garis_tt(true, "OCL", oclBar, oclOpen, color.blue)
+        f_garis_tt(true, "OCL", oclBar, oclClose, color.blue)
+        f_zona_tt(true, "DBR", dbrBar, dbrAtas, dbrBawah, color.teal)
+        f_zona_tt(true, "RBD", rbdBar, rbdAtas, rbdBawah, color.red)
+        f_zona_tt(true, "DBD", dbdBar, dbdAtas, dbdBawah, color.red)
+        if dispUp or dispDn
+            f_garis_tt(true, "CISD", bar_index - 1, open[1], color.blue)
     if tt_execution
-        label.new(bar_index + zonaKanan, ttMid, "Entry Model/Confirmation/MSS/BOS/CHOCH/CISD/Repricing Level", style=label.style_label_left, color=color.blue, textcolor=color.white, size=size.small)
-        label.new(bar_index - 20, ttMid, "Expansion Origin/Manipulation/Distribution/Accumulation/Reaccumulation/Delivery Shift/POI", style=label.style_label_right, color=color.purple, textcolor=color.white, size=size.small)
-    if tt_panel
-        table.cell(panelTheThink, 0, 0, "The-Think", text_color=color.white)
-        table.cell(panelTheThink, 1, 0, str.tostring(math.round(ttPos * 100)) + "% range " + (ttPos < 0.5 ? "Discount" : "Premium"), text_color=color.white)
-        table.cell(panelTheThink, 0, 1, "HTF/LTF", text_color=color.white)
-        table.cell(panelTheThink, 1, 1, (biasBuy ? "HTF naik" : "HTF turun") + (ttKill ? " Killzone" : ""), text_color=color.white)
-        table.cell(panelTheThink, 0, 2, "Key/SR", text_color=color.white)
-        table.cell(panelTheThink, 1, 2, "Major Minor Old Swing Protected Weak Strong Supply Demand", text_color=color.white)
-        table.cell(panelTheThink, 0, 3, "Institusi", text_color=color.white)
-        table.cell(panelTheThink, 1, 3, "OB BB MB FVG IFVG Void Origin Extreme", text_color=color.white)
-        table.cell(panelTheThink, 0, 4, "Likuiditas", text_color=color.white)
-        table.cell(panelTheThink, 1, 4, "EQH EQL BSL SSL Pool IDM Stop Cluster", text_color=color.white)
-        table.cell(panelTheThink, 0, 5, "Sesi/Psiko", text_color=color.white)
-        table.cell(panelTheThink, 1, 5, "Asia London NY PDH PDL PWH PWL Round Quarter", text_color=color.white)
-        table.cell(panelTheThink, 0, 6, "MSNR", text_color=color.white)
-        table.cell(panelTheThink, 1, 6, "OCL RBS DBR RBD DBD SBR BOS CHOCH MSS QM AMD CISD BMS", text_color=color.white)
-        table.cell(panelTheThink, 0, 7, "Konsep", text_color=color.white)
-        table.cell(panelTheThink, 1, 7, "Sweep Grab Wyckoff Spring Upthrust UTAD Displacement", text_color=color.white)
-        table.cell(panelTheThink, 0, 8, "Entry", text_color=color.white)
-        table.cell(panelTheThink, 1, 8, "Confirmation/Sniper/Scalping/Intraday/Swing/Position", text_color=color.white)
-        table.cell(panelTheThink, 0, 9, "Catatan", text_color=color.white)
-        table.cell(panelTheThink, 1, 9, "SMT* perlu simbol pembanding; analisis saja", text_color=color.white)
+        // Lingkaran Fibonacci mengelilingi dealing range
+        cxBar = (math.min(nz(hiFreshBar, bar_index - 100), nz(loFreshBar, bar_index - 100)) + bar_index + zonaKanan) / 2
+        rxBar = math.max(20, (bar_index + zonaKanan - math.min(nz(hiFreshBar, bar_index - 100), nz(loFreshBar, bar_index - 100))) / 2)
+        ryHarga = ttRange / 2
+        for k = 0 to 35
+            a1 = 2 * math.pi * k / 36
+            a2 = 2 * math.pi * (k + 1) / 36
+            line.new(math.round(cxBar + rxBar * math.cos(a1)), ttMid + ryHarga * math.sin(a1), math.round(cxBar + rxBar * math.cos(a2)), ttMid + ryHarga * math.sin(a2), color=color.new(color.gray, 35))
+            line.new(math.round(cxBar + rxBar * 0.618 * math.cos(a1)), ttMid + ryHarga * 0.618 * math.sin(a1), math.round(cxBar + rxBar * 0.618 * math.cos(a2)), ttMid + ryHarga * 0.618 * math.sin(a2), color=color.new(color.red, 45))
+        label.new(math.round(cxBar), ttMid + ryHarga, "[ FIBONACCI CIRCLE ]", style=label.style_label_down, color=color.gray, textcolor=color.white, size=size.tiny)
+        // Quarter vertikal + cycle area
+        iAwalTT = math.min(nz(hiFreshBar, bar_index - 100), nz(loFreshBar, bar_index - 100))
+        for q = 1 to 3
+            iq = math.round(iAwalTT + (bar_index - iAwalTT) * q / 4)
+            line.new(iq, nz(hiFresh, lastSH), iq, nz(loFresh, lastSL), color=color.new(color.gray, 55), style=line.style_dashed)
+            label.new(iq, nz(hiFresh, lastSH), "[ Q" + str.tostring(q) + " ]", style=label.style_label_down, color=color.gray, textcolor=color.white, size=size.tiny)
+        f_zona_tt(true, biasBuy ? "CYCLE BUY AREA" : "CYCLE SELL AREA", bar_index - 40, obAtas, obBawah, biasBuy ? color.teal : color.red)
+        f_zona_tt(true, "ACCUMULATION", bar_index - 60, ttMid + atr, ttMid - atr, color.gray)
