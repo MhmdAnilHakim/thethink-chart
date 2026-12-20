@@ -9658,12 +9658,12 @@ const KATEGORI_INDIKATOR=['Favorit','Teknikal','SMC','ICT','MSNR',
 function idsTabIndikator(tab){
  const semua=Object.keys(REGISTRI_INDIKATOR);
  if(tab==='strategi')return semua.filter(id=>
-  ['SMC','ICT','MSNR','ALCHEMIST','Blok Institusi']
+  ['SMC','ICT','MSNR','ALCHEMIST','Blok Institusi','The-Think']
    .includes(REGISTRI_INDIKATOR[id].kat));
  if(tab==='profil')return semua.filter(id=>
   ['volume','vwap','session'].includes(id));
  if(tab==='pola')return semua.filter(id=>
-  ['SMC','ICT','MSNR','ALCHEMIST','Blok Institusi','Key Levels']
+  ['SMC','ICT','MSNR','ALCHEMIST','Blok Institusi','Key Levels','The-Think']
    .includes(REGISTRI_INDIKATOR[id].kat));
  return semua;
 }
@@ -15145,6 +15145,727 @@ Object.assign(NAMA_PENGATURAN,{
  tampilTahapGambar:'Label tahap 1-6 ALCHEMIST Setup Gambar',
  tampilZonaGambar:'Zona hijau target + merah SL ALCHEMIST Gambar',
  tampilJalurGambar:'Garis jalur + tarikan ALCHEMIST Gambar'});
+// ---------- indikator The-Think (penandaan lengkap) ----------
+// THETHINK 2026-12-20 11:31 WIB mengirim 9 gambar daftar
+// penandaan: "Nanti bikin indikator baru namanya The-Think
+// isinya penandaan ini". Semua penandaan di gambar itu ada di
+// sini, tiap penandaan centangan sendiri di pengaturan
+// (1 = tampil, 0 = mati), label chart isinya saja, mati
+// sampai indikatornya ditap. Dihitung sendiri dari candle
+// yang tampil; gambar/tulisan sumber tidak disalin ke produk.
+// Analisis saja, bukan perintah entry; tidak ada order.
+const PENANDAAN_THE_THINK=[
+ // Key Levels
+ ['kl_major','Major Level','Key Levels'],['kl_minor','Minor Level','Key Levels'],
+ ['kl_key','Key Level','Key Levels'],['kl_high','High','Key Levels'],
+ ['kl_low','Low','Key Levels'],['kl_old_high','Old High','Key Levels'],
+ ['kl_old_low','Old Low','Key Levels'],['kl_swing_high','Swing High','Key Levels'],
+ ['kl_swing_low','Swing Low','Key Levels'],
+ ['kl_protected_high','Protected High','Key Levels'],
+ ['kl_protected_low','Protected Low','Key Levels'],
+ ['kl_weak_high','Weak High','Key Levels'],['kl_weak_low','Weak Low','Key Levels'],
+ ['kl_strong_high','Strong High','Key Levels'],
+ ['kl_strong_low','Strong Low','Key Levels'],
+ // Support & Resistance
+ ['sr_support','Support','Support & Resistance'],
+ ['sr_resistance','Resistance','Support & Resistance'],
+ ['sr_sbr','SBR','Support & Resistance'],['sr_rbs','RBS','Support & Resistance'],
+ ['sr_supply','Supply','Support & Resistance'],
+ ['sr_demand','Demand','Support & Resistance'],
+ ['sr_supply_zone','Supply Zone','Support & Resistance'],
+ ['sr_demand_zone','Demand Zone','Support & Resistance'],
+ ['sr_key_zone','Key Zone','Support & Resistance'],
+ ['sr_reaction_zone','Reaction Zone','Support & Resistance'],
+ ['sr_rejection_zone','Rejection Zone','Support & Resistance'],
+ // Candle & Price Action
+ ['pa_price_action','Price Action','Candle & Price Action'],
+ ['pa_candle_structure','Candle Structure','Candle & Price Action'],
+ ['pa_wick','Wick','Candle & Price Action'],['pa_body','Body','Candle & Price Action'],
+ ['pa_bullish','Bullish Candle','Candle & Price Action'],
+ ['pa_bearish','Bearish Candle','Candle & Price Action'],
+ ['pa_reaction','Reaction','Candle & Price Action'],
+ ['pa_rejection','Rejection','Candle & Price Action'],
+ // Institutional Key Level
+ ['inst_ob','Order Block (OB)','Institutional Key Level'],
+ ['inst_bb','Breaker Block (BB)','Institutional Key Level'],
+ ['inst_mb','Mitigation Block (MB)','Institutional Key Level'],
+ ['inst_rejection','Rejection Block','Institutional Key Level'],
+ ['inst_propulsion','Propulsion Block','Institutional Key Level'],
+ ['inst_supply_zone','Supply Zone','Institutional Key Level'],
+ ['inst_demand_zone','Demand Zone','Institutional Key Level'],
+ ['inst_origin','Origin','Institutional Key Level'],
+ ['inst_decision','Decision Point','Institutional Key Level'],
+ ['inst_extreme','Extreme','Institutional Key Level'],
+ // Imbalance Key Level
+ ['imb_fvg','FVG','Imbalance Key Level'],['imb_ifvg','IFVG','Imbalance Key Level'],
+ ['imb_volume','Volume Imbalance','Imbalance Key Level'],
+ ['imb_inefficiency','Price Inefficiency','Imbalance Key Level'],
+ ['imb_void','Liquidity Void','Imbalance Key Level'],
+ ['imb_gap_zone','Gap Zone','Imbalance Key Level'],
+ // Market Structure Key Level
+ ['ms_swing_high','Swing High','Market Structure Key Level'],
+ ['ms_swing_low','Swing Low','Market Structure Key Level'],
+ ['ms_strong_high','Strong High','Market Structure Key Level'],
+ ['ms_strong_low','Strong Low','Market Structure Key Level'],
+ ['ms_protected_high','Protected High','Market Structure Key Level'],
+ ['ms_protected_low','Protected Low','Market Structure Key Level'],
+ ['ms_internal','Internal High/Low','Market Structure Key Level'],
+ ['ms_external','External High/Low','Market Structure Key Level'],
+ ['ms_range_high','Range High','Market Structure Key Level'],
+ ['ms_range_low','Range Low','Market Structure Key Level'],
+ ['ms_dealing_range','Dealing Range','Market Structure Key Level'],
+ // Liquidity Key Level
+ ['liq_eqh','EQH','Liquidity Key Level'],['liq_eql','EQL','Liquidity Key Level'],
+ ['liq_bsl','BSL','Liquidity Key Level'],['liq_ssl','SSL','Liquidity Key Level'],
+ ['liq_pool','Liquidity Pool','Liquidity Key Level'],
+ ['liq_resting','Resting Liquidity','Liquidity Key Level'],
+ ['liq_engineered','Engineered Liquidity','Liquidity Key Level'],
+ ['liq_session','Session Liquidity','Liquidity Key Level'],
+ ['liq_stop_cluster','Stop Cluster','Liquidity Key Level'],
+ ['liq_inducement','Inducement','Liquidity Key Level'],
+ // Session Key Level
+ ['ses_asian','Asian High/Low','Session Key Level'],
+ ['ses_london','London High/Low','Session Key Level'],
+ ['ses_ny','NY High/Low','Session Key Level'],
+ ['ses_midnight_open','Midnight Open','Session Key Level'],
+ ['ses_daily_open','Daily Open','Session Key Level'],
+ ['ses_weekly_open','Weekly Open','Session Key Level'],
+ ['ses_monthly_open','Monthly Open','Session Key Level'],
+ ['ses_pdh_pdl','PDH/PDL','Session Key Level'],
+ ['ses_pwh_pwl','PWH/PWL','Session Key Level'],
+ // Psychological Key Level
+ ['psy_big_figure','Big Figure','Psychological Key Level'],
+ ['psy_round','Round Number','Psychological Key Level'],
+ ['psy_quarter','Quarter Level','Psychological Key Level'],
+ ['psy_premium','Premium','Psychological Key Level'],
+ ['psy_discount','Discount','Psychological Key Level'],
+ ['psy_equilibrium','Equilibrium','Psychological Key Level'],
+ // MSNR (sesi dan gaya entry)
+ ['msnr_pool','Liquidity Pool','MSNR'],
+ ['msnr_session_liquidity','Session Liquidity','MSNR'],
+ ['msnr_asian_range','Asian Range','MSNR'],
+ ['msnr_london_open','London Open','MSNR'],['msnr_ny_open','NY Open','MSNR'],
+ ['msnr_refinement','Refinement','MSNR'],
+ ['msnr_confirmation_entry','Confirmation Entry','MSNR'],
+ ['msnr_sniper_entry','Sniper Entry','MSNR'],
+ ['msnr_scalping','Scalping','MSNR'],['msnr_intraday','Intraday','MSNR'],
+ ['msnr_swing_trade','Swing Trade','MSNR'],
+ ['msnr_position_trade','Position Trade','MSNR'],
+ // Execution Key Level
+ ['exec_entry_model','Entry Model Level','Execution Key Level'],
+ ['exec_confirmation','Confirmation Level','Execution Key Level'],
+ ['exec_mss','MSS Level','Execution Key Level'],
+ ['exec_bos','BOS Level','Execution Key Level'],
+ ['exec_choch','CHOCH Level','Execution Key Level'],
+ ['exec_cisd','CISD Level','Execution Key Level'],
+ ['exec_repricing','Repricing Level','Execution Key Level'],
+ // Advanced Narrative Level
+ ['narr_expansion_origin','Expansion Origin','Advanced Narrative Level'],
+ ['narr_manipulation_zone','Manipulation Zone','Advanced Narrative Level'],
+ ['narr_distribution','Distribution Area','Advanced Narrative Level'],
+ ['narr_accumulation','Accumulation Area','Advanced Narrative Level'],
+ ['narr_reaccumulation','Reaccumulation','Advanced Narrative Level'],
+ ['narr_delivery_shift','Delivery Shift Zone','Advanced Narrative Level'],
+ ['narr_poi','POI','Advanced Narrative Level'],
+ // MSNR singkatan
+ ['abbr_ocl','OCL','MSNR singkatan'],['abbr_rbs','RBS','MSNR singkatan'],
+ ['abbr_dbr','DBR','MSNR singkatan'],['abbr_rbd','RBD','MSNR singkatan'],
+ ['abbr_dbd','DBD','MSNR singkatan'],['abbr_sbr','SBR','MSNR singkatan'],
+ ['abbr_idm','IDM','MSNR singkatan'],['abbr_bos','BOS','MSNR singkatan'],
+ ['abbr_choch','CHOCH','MSNR singkatan'],['abbr_mss','MSS','MSNR singkatan'],
+ ['abbr_eqh','EQH','MSNR singkatan'],['abbr_eql','EQL','MSNR singkatan'],
+ ['abbr_ssl','SSL','MSNR singkatan'],['abbr_bsl','BSL','MSNR singkatan'],
+ ['abbr_ob','OB','MSNR singkatan'],['abbr_bb','BB','MSNR singkatan'],
+ ['abbr_mb','MB','MSNR singkatan'],['abbr_ifvg','IFVG','MSNR singkatan'],
+ ['abbr_fvg','FVG','MSNR singkatan'],['abbr_poi','POI','MSNR singkatan'],
+ ['abbr_pd_array','PD Array','MSNR singkatan'],
+ ['abbr_smt','SMT','MSNR singkatan'],['abbr_amd','AMD','MSNR singkatan'],
+ ['abbr_cisd','CISD','MSNR singkatan'],['abbr_qm','QM','MSNR singkatan'],
+ ['abbr_bms','BMS','MSNR singkatan'],['abbr_htf','HTF','MSNR singkatan'],
+ ['abbr_ltf','LTF','MSNR singkatan'],
+ // MSNR konsep
+ ['kon_sweep','Sweep','MSNR konsep'],['kon_grab','Grab','MSNR konsep'],
+ ['kon_mitigation','Mitigation','MSNR konsep'],
+ ['kon_imbalance','Imbalance','MSNR konsep'],
+ ['kon_premium','Premium','MSNR konsep'],['kon_discount','Discount','MSNR konsep'],
+ ['kon_expansion','Expansion','MSNR konsep'],
+ ['kon_consolidation','Consolidation','MSNR konsep'],
+ ['kon_manipulation','Manipulation','MSNR konsep'],
+ ['kon_distribution','Distribution','MSNR konsep'],
+ ['kon_accumulation','Accumulation','MSNR konsep'],
+ ['kon_reaccumulation','Reaccumulation','MSNR konsep'],
+ ['kon_retracement','Retracement','MSNR konsep'],
+ ['kon_continuation','Continuation','MSNR konsep'],
+ ['kon_reversal','Reversal','MSNR konsep'],
+ ['kon_internal_structure','Internal Structure','MSNR konsep'],
+ ['kon_external_structure','External Structure','MSNR konsep'],
+ ['kon_range_high','Range High','MSNR konsep'],
+ ['kon_range_low','Range Low','MSNR konsep'],
+ ['kon_dealing_range','Dealing Range','MSNR konsep'],
+ ['kon_engineering_liquidity','Engineering Liquidity','MSNR konsep'],
+ ['kon_turtle_soup','Turtle Soup','MSNR konsep'],
+ ['kon_judas_swing','Judas Swing','MSNR konsep'],
+ ['kon_killzone','Killzone','MSNR konsep'],['kon_wyckoff','Wyckoff','MSNR konsep'],
+ ['kon_spring','Spring','MSNR konsep'],['kon_upthrust','Upthrust','MSNR konsep'],
+ ['kon_utad','UTAD','MSNR konsep'],['kon_demand_zone','Demand Zone','MSNR konsep'],
+ ['kon_supply_zone','Supply Zone','MSNR konsep'],
+ ['kon_reaction_point','Reaction Point','MSNR konsep'],
+ ['kon_extreme_point','Extreme Point','MSNR konsep'],
+ ['kon_origin','Origin','MSNR konsep'],
+ ['kon_compression','Compression','MSNR konsep'],
+ ['kon_displacement','Displacement','MSNR konsep'],
+ ['kon_repricing','Repricing','MSNR konsep'],
+ ['kon_stop_hunt','Stop Hunt','MSNR konsep'],
+ ['kon_fakeout','Fakeout','MSNR konsep'],['kon_trap_move','Trap Move','MSNR konsep'],
+ ['kon_momentum_shift','Momentum Shift','MSNR konsep'],
+ ['kon_weak_high','Weak High','MSNR konsep'],
+ ['kon_strong_low','Strong Low','MSNR konsep'],
+ ['kon_strong_high','Strong High','MSNR konsep'],
+ ['kon_weak_low','Weak Low','MSNR konsep']];
+function bentukTheThink(cs,s,x){
+ if(cs.length<40)return takTersedia('The-Think belum '+
+  'terbentuk: candle hanya '+cs.length+' dari 40 yang '+
+  'dibutuhkan; analisis saja, bukan perintah entry.');
+ const akhir=x.akhir,harga=x.C[akhir];
+ const atr=atrKini(cs,14)||Math.abs(harga)*0.001||1;
+ const len=P(s,'swing',8);
+ const st=hitungStruktur(cs,len);
+ const swKecil=swingTitik(cs,3),swBesar=swingTitik(cs,15);
+ const on=k=>+s['tt_'+k]!==0;
+ const bentuk=[],ditemukan={},belum=[];
+ const warnaBull=s.warnaBull,warnaBear=s.warnaBear,
+  warnaNetral=s.warnaNetral;
+ const garis=(k,teks,i,p,warna,atas)=>{
+  if(!on(k)||p===null||p===undefined||!isFinite(p))return;
+  ditemukan[k]=teks;
+  bentuk.push({jenis:'garis',i1:Math.max(0,i),p1:p,
+   i2:akhir+24,p2:p,warna:warna,putus:true,teks:teks});
+  bentuk.push({jenis:'label',i:akhir,p:p,teks:teks,
+   warna:warna,atas:!!atas});};
+ const zona=(k,teks,i1,atas,i2,bawah,warna)=>{
+  if(!on(k)||!isFinite(atas)||!isFinite(bawah))return;
+  ditemukan[k]=teks;
+  bentuk.push({jenis:'zona',i1:Math.max(0,i1),atas:atas,
+   i2:Math.min(akhir+24,i2),bawah:bawah,warna:warna,
+   alpha:0.10,teks:teks});};
+ const tanda=(k,teks,i,p,warna,atas)=>{
+  if(!on(k)||!isFinite(p))return;
+  ditemukan[k]=teks;
+  bentuk.push({jenis:'label',i:Math.max(0,Math.min(akhir,i)),
+   p:p,teks:teks,warna:warna,atas:!!atas});};
+ const hi=st.sw.hi,lo=st.sw.lo;
+ const hiAkhir=hi[hi.length-1],loAkhir=lo[lo.length-1];
+ const hiBesar=swBesar.hi.slice().sort((a,b)=>b.p-a.p)[0]||
+  hiAkhir||{i:0,p:Math.max(...x.H)};
+ const loBesar=swBesar.lo.slice().sort((a,b)=>a.p-b.p)[0]||
+  loAkhir||{i:0,p:Math.min(...x.L)};
+ const rentang=Math.max(hiBesar.p-loBesar.p,atr);
+ const mid=(hiBesar.p+loBesar.p)/2;
+ const posisi=Math.max(0,Math.min(1,(harga-loBesar.p)/rentang));
+ const harian=levelHariMingguLalu(cs);
+ const breaks=st.breaks,brAkhir=breaks[breaks.length-1];
+ const obs=cariOB(cs,breaks).filter(ob=>
+  tembusBadan(cs,ob.ke,ob.arah>0?ob.bawah:ob.atas,-ob.arah)<0);
+ const obBull=obs.filter(o=>o.arah>0).slice(-1)[0];
+ const obBear=obs.filter(o=>o.arah<0).slice(-1)[0];
+ const fvgs=cariFVG(cs).filter(f=>
+  tembusBadan(cs,f.i+2,f.arah>0?f.bawah:f.atas,-f.arah)<0);
+ const fvgBull=fvgs.filter(f=>f.arah>0).slice(-1)[0];
+ const fvgBear=fvgs.filter(f=>f.arah<0).slice(-1)[0];
+ // EQH/EQL: dua swing nyaris sama.
+ const cariEq=(arr)=>{for(let a=arr.length-1;a>0;a--)
+  for(let b=a-1;b>=Math.max(0,a-4);b--)
+   if(Math.abs(arr[a].p-arr[b].p)<=atr*0.35)
+    return {i:arr[a].i,p:(arr[a].p+arr[b].p)/2};
+  return null;};
+ const eqh=cariEq(hi),eql=cariEq(lo);
+ // Sweep/grab terakhir menembus swing lalu tutup kembali.
+ const cariSweep=(arr,atas)=>{
+  for(let a=arr.length-1;a>=0;a--){const t=arr[a];
+   for(let i=t.i+1;i<cs.length;i++){
+    if(atas&&x.H[i]>t.p&&x.C[i]<t.p)
+     return {i:i,p:t.p,ekstrem:x.H[i]};
+    if(!atas&&x.L[i]<t.p&&x.C[i]>t.p)
+     return {i:i,p:t.p,ekstrem:x.L[i]};}}
+  return null;};
+ const sweepHi=cariSweep(hi,true),sweepLo=cariSweep(lo,false);
+ const sweep=sweepHi&&sweepLo?
+  (sweepHi.i>sweepLo.i?sweepHi:sweepLo):(sweepHi||sweepLo);
+ // Displacement dan candle kunci terakhir.
+ let disp=null;
+ for(let i=akhir;i>Math.max(0,akhir-120);i--){
+  const c=cs[i];
+  if(Math.abs(c.c-c.o)>atr*0.9){disp={i:i,arah:c.c>c.o?1:-1};break;}}
+ const cAkhir=cs[akhir],badanAkhir=Math.abs(cAkhir.c-cAkhir.o);
+ const sumbuAtas=cAkhir.h-Math.max(cAkhir.o,cAkhir.c);
+ const sumbuBawah=Math.min(cAkhir.o,cAkhir.c)-cAkhir.l;
+ // Sesi WIB: Asia 06-14, London 14-20, New York 20-04.
+ const sesiDari=(jamMulai,jamSelesai)=>{
+  let seg=null;
+  for(let i=0;i<cs.length;i++){const c=cs[i];if(!c.t)continue;
+   const j=jamWIB(c.t);
+   const masuk=jamMulai<jamSelesai?
+    (j>=jamMulai&&j<jamSelesai):(j>=jamMulai||j<jamSelesai);
+   if(masuk){if(!seg||seg.selesai)
+     seg={i1:i,i2:i,h:c.h,l:c.l,o:c.o,selesai:false};
+    seg.i2=i;seg.h=Math.max(seg.h,c.h);seg.l=Math.min(seg.l,c.l);}
+   else if(seg)seg.selesai=true;}
+  return seg;};
+ const asia=sesiDari(6,14),london=sesiDari(14,20),ny=sesiDari(20,4);
+ const jamKini=cs[akhir].t?jamWIB(cs[akhir].t):null;
+ const killzone=jamKini!==null&&
+  ((jamKini>=14&&jamKini<17)||(jamKini>=19&&jamKini<23));
+ // Open hari/minggu/bulan WIB dan tengah malam.
+ const openPeriode=(kunci)=>{
+  let hasil=null;
+  for(const c of cs){if(!c.t)continue;
+   const d=new Date(c.t+7*3600000);
+   const k=kunci==='hari'?d.getUTCFullYear()+'-'+d.getUTCMonth()+
+     '-'+d.getUTCDate():kunci==='minggu'?
+     d.getUTCFullYear()+'-'+Math.floor(
+      (Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),
+       d.getUTCDate())/86400000+3)/7):
+     d.getUTCFullYear()+'-'+d.getUTCMonth();
+   if(!hasil||hasil.k!==k)hasil={k:k,o:c.o,i:cs.indexOf(c)};}
+  return hasil;};
+ const openHari=openPeriode('hari'),openMinggu=openPeriode('minggu'),
+  openBulan=openPeriode('bulan');
+ // Angka psikologis.
+ const magnitude=Math.pow(10,Math.floor(Math.log10(
+  Math.abs(harga)||1))-1);
+ const roundTerdekat=Math.round(harga/magnitude)*magnitude;
+ const quarterTerdekat=Math.round(harga/(magnitude/4))*(magnitude/4);
+ const bigFigure=Math.round(harga/(magnitude*10))*(magnitude*10);
+ // Fase pasar dari rentang dan tren.
+ const tren=st.tren;
+ const lebarRelatif=rentang/Math.max(atr,1e-9);
+ const konsolidasi=lebarRelatif<8;
+ const kompresi=(()=>{const r=cs.slice(-20).map(c=>c.h-c.l);
+  const awal=r.slice(0,10).reduce((a,b)=>a+b,0)/10;
+  const akhirR=r.slice(-10).reduce((a,b)=>a+b,0)/10;
+  return akhirR<awal*0.7;})();
+ const arahBias=biasHTFSetup(cs).arah;
+ // Zona supply/demand dari OB dan base candle.
+ const zonaDariOb=(ob)=>ob?{i:ob.i,atas:ob.atas,bawah:ob.bawah}:null;
+ const demand=zonaDariOb(obBull),supply=zonaDariOb(obBear);
+ const poi=tren>=0?(demand||supply):(supply||demand);
+ const keyZone=poi||(fvgBull?{i:fvgBull.i,atas:fvgBull.atas,
+  bawah:fvgBull.bawah}:fvgBear?{i:fvgBear.i,atas:fvgBear.atas,
+  bawah:fvgBear.bawah}:null);
+ // DBR/RBD/DBD: base kecil lalu displacement keluar.
+ const polaBase=(jenis)=>{
+  for(let i=Math.max(2,akhir-120);i<akhir;i++){
+   const base=cs[i-1],keluar=cs[i];
+   if(Math.abs(base.c-base.o)>atr*0.5)continue;
+   const masuk=cs[i-2].c>cs[i-2].o?1:-1;
+   const keluarArah=keluar.c>keluar.o?1:-1;
+   if(Math.abs(keluar.c-keluar.o)<atr*0.7)continue;
+   const nama=masuk<0&&keluarArah>0?'DBR':
+    masuk>0&&keluarArah<0?'RBD':
+    masuk<0&&keluarArah<0?'DBD':'RBR';
+   if(nama===jenis)return {i:i-1,atas:base.h,bawah:base.l};}
+  return null;};
+ // --- gambar semua penandaan yang menyala ---
+ const L=(k,teks,t,warna,atas)=>{if(t)garis(k,teks,t.i,t.p,warna,atas);};
+ L('kl_major','Major Level',hiBesar,warnaBear,true);
+ L('kl_major','Major Level',loBesar,warnaBull,false);
+ L('kl_minor','Minor Level',hiAkhir,warnaBear,true);
+ L('kl_minor','Minor Level',loAkhir,warnaBull,false);
+ L('kl_key','Key Level',poi?{i:poi.i,p:(poi.atas+poi.bawah)/2}:null,
+  warnaNetral,tren<0);
+ L('kl_high','High',hiAkhir,warnaBear,true);
+ L('kl_low','Low',loAkhir,warnaBull,false);
+ L('kl_old_high','Old High',hi.length>1?hi[hi.length-2]:null,warnaBear,true);
+ L('kl_old_low','Old Low',lo.length>1?lo[lo.length-2]:null,warnaBull,false);
+ L('kl_swing_high','Swing High',hiAkhir,warnaBear,true);
+ L('kl_swing_low','Swing Low',loAkhir,warnaBull,false);
+ const protectedHi=tren<0?hiAkhir:null,protectedLo=tren>0?loAkhir:null;
+ L('kl_protected_high','Protected High',protectedHi,warnaBear,true);
+ L('kl_protected_low','Protected Low',protectedLo,warnaBull,false);
+ L('kl_weak_high','Weak High',eqh,warnaBear,true);
+ L('kl_weak_low','Weak Low',eql,warnaBull,false);
+ L('kl_strong_high','Strong High',
+  hiAkhir&&tembusBadan(cs,hiAkhir.i+1,hiAkhir.p,-1)<0?hiAkhir:null,
+  warnaBear,true);
+ L('kl_strong_low','Strong Low',
+  loAkhir&&tembusBadan(cs,loAkhir.i+1,loAkhir.p,1)<0?loAkhir:null,
+  warnaBull,false);
+ L('sr_support','Support',loAkhir,warnaBull,false);
+ L('sr_resistance','Resistance',hiAkhir,warnaBear,true);
+ const flipHi=breaks.filter(b=>b.arah>0).slice(-1)[0];
+ const flipLo=breaks.filter(b=>b.arah<0).slice(-1)[0];
+ L('sr_rbs','RBS',flipHi?{i:flipHi.ke,p:flipHi.dari.p}:null,warnaBull,false);
+ L('sr_sbr','SBR',flipLo?{i:flipLo.ke,p:flipLo.dari.p}:null,warnaBear,true);
+ if(supply){zona('sr_supply','Supply',supply.i,supply.atas,akhir+24,
+   supply.bawah,warnaBear);
+  zona('sr_supply_zone','Supply Zone',supply.i,supply.atas,akhir+24,
+   supply.bawah,warnaBear);
+  zona('inst_supply_zone','Supply Zone',supply.i,supply.atas,akhir+24,
+   supply.bawah,warnaBear);
+  zona('kon_supply_zone','Supply Zone',supply.i,supply.atas,akhir+24,
+   supply.bawah,warnaBear);}
+ if(demand){zona('sr_demand','Demand',demand.i,demand.atas,akhir+24,
+   demand.bawah,warnaBull);
+  zona('sr_demand_zone','Demand Zone',demand.i,demand.atas,akhir+24,
+   demand.bawah,warnaBull);
+  zona('inst_demand_zone','Demand Zone',demand.i,demand.atas,akhir+24,
+   demand.bawah,warnaBull);
+  zona('kon_demand_zone','Demand Zone',demand.i,demand.atas,akhir+24,
+   demand.bawah,warnaBull);}
+ if(keyZone)zona('sr_key_zone','Key Zone',keyZone.i,keyZone.atas,
+  akhir+24,keyZone.bawah,warnaNetral);
+ if(poi){zona('sr_reaction_zone','Reaction Zone',poi.i,poi.atas,
+   akhir+24,poi.bawah,warnaNetral);
+  zona('sr_rejection_zone','Rejection Zone',poi.i,poi.atas,
+   akhir+24,poi.bawah,warnaNetral);}
+ tanda('pa_price_action','Price Action '+(cAkhir.c>=cAkhir.o?'naik':'turun'),
+  akhir,harga,cAkhir.c>=cAkhir.o?warnaBull:warnaBear,cAkhir.c<cAkhir.o);
+ tanda('pa_candle_structure','Candle Structure badan '+
+  formatHarga(badanAkhir),akhir,Math.max(cAkhir.o,cAkhir.c),
+  warnaNetral,true);
+ if(sumbuAtas>atr*0.15)tanda('pa_wick','Wick',akhir,cAkhir.h,warnaBear,true);
+ if(sumbuBawah>atr*0.15)tanda('pa_wick','Wick',akhir,cAkhir.l,warnaBull,false);
+ tanda('pa_body','Body',akhir,(cAkhir.o+cAkhir.c)/2,warnaNetral,true);
+ if(cAkhir.c>cAkhir.o)tanda('pa_bullish','Bullish Candle',akhir,
+  cAkhir.l,warnaBull,false);
+ if(cAkhir.c<cAkhir.o)tanda('pa_bearish','Bearish Candle',akhir,
+  cAkhir.h,warnaBear,true);
+ if(sweep)tanda('pa_reaction','Reaction',sweep.i,sweep.ekstrem,
+  warnaNetral,sweep.ekstrem>harga);
+ if(sumbuAtas>badanAkhir*1.5||sumbuBawah>badanAkhir*1.5)
+  tanda('pa_rejection','Rejection',akhir,
+   sumbuAtas>sumbuBawah?cAkhir.h:cAkhir.l,warnaNetral,
+   sumbuAtas>sumbuBawah);
+ const zonaOb=(k,teks,ob,warna)=>{if(ob)zona(k,teks,ob.i,ob.atas,
+  akhir+24,ob.bawah,warna);};
+ zonaOb('inst_ob','OB',obBull,warnaBull);
+ zonaOb('inst_ob','OB',obBear,warnaBear);
+ zonaOb('abbr_ob','OB',obBull,warnaBull);
+ zonaOb('abbr_ob','OB',obBear,warnaBear);
+ // Breaker/mitigation: OB yang sudah tertembus badan.
+ const obsTembus=cariOB(cs,breaks).filter(ob=>
+  tembusBadan(cs,ob.ke,ob.arah>0?ob.bawah:ob.atas,-ob.arah)>=0);
+ const bb=obsTembus.slice(-1)[0];
+ if(bb){zona('inst_bb','BB',bb.i,bb.atas,akhir+24,bb.bawah,warnaNetral);
+  zona('abbr_bb','BB',bb.i,bb.atas,akhir+24,bb.bawah,warnaNetral);
+  zona('inst_mb','MB',bb.i,bb.atas,akhir+24,bb.bawah,warnaNetral);
+  zona('abbr_mb','MB',bb.i,bb.atas,akhir+24,bb.bawah,warnaNetral);
+  tanda('kon_mitigation','Mitigation',bb.i,(bb.atas+bb.bawah)/2,
+   warnaNetral,bb.arah<0);}
+ if(disp){const c=cs[disp.i];
+  const asal={i:disp.i,atas:Math.max(c.o,c.c),bawah:Math.min(c.o,c.c)};
+  zona('inst_rejection','Rejection Block',asal.i,asal.atas,akhir+24,
+   asal.bawah,warnaNetral);
+  zona('inst_propulsion','Propulsion Block',asal.i,asal.atas,akhir+24,
+   asal.bawah,disp.arah>0?warnaBull:warnaBear);
+  tanda('inst_origin','Origin',disp.i,disp.arah>0?c.l:c.h,
+   warnaNetral,disp.arah<0);
+  tanda('kon_origin','Origin',disp.i,disp.arah>0?c.l:c.h,
+   warnaNetral,disp.arah<0);
+  tanda('kon_displacement','Displacement',disp.i,c.c,
+   disp.arah>0?warnaBull:warnaBear,disp.arah<0);
+  tanda('narr_expansion_origin','Expansion Origin',disp.i,
+   disp.arah>0?c.l:c.h,warnaNetral,disp.arah<0);}
+ if(poi){tanda('inst_decision','Decision Point',poi.i,
+   (poi.atas+poi.bawah)/2,warnaNetral,tren<0);
+  tanda('kon_reaction_point','Reaction Point',poi.i,
+   (poi.atas+poi.bawah)/2,warnaNetral,tren<0);}
+ tanda('inst_extreme','Extreme',hiBesar.i,hiBesar.p,warnaBear,true);
+ tanda('inst_extreme','Extreme',loBesar.i,loBesar.p,warnaBull,false);
+ tanda('kon_extreme_point','Extreme Point',hiBesar.i,hiBesar.p,warnaBear,true);
+ tanda('kon_extreme_point','Extreme Point',loBesar.i,loBesar.p,warnaBull,false);
+ const zonaFvg=(k,teks,f,warna)=>{if(f)zona(k,teks,f.i,f.atas,
+  akhir+24,f.bawah,warna);};
+ zonaFvg('imb_fvg','FVG',fvgBull,warnaBull);
+ zonaFvg('imb_fvg','FVG',fvgBear,warnaBear);
+ zonaFvg('abbr_fvg','FVG',fvgBull,warnaBull);
+ zonaFvg('abbr_fvg','FVG',fvgBear,warnaBear);
+ zonaFvg('kon_imbalance','Imbalance',fvgBull||fvgBear,warnaNetral);
+ zonaFvg('imb_gap_zone','Gap Zone',fvgBull||fvgBear,warnaNetral);
+ const fvgTembus=cariFVG(cs).filter(f=>
+  tembusBadan(cs,f.i+2,f.arah>0?f.bawah:f.atas,-f.arah)>=0).slice(-1)[0];
+ zonaFvg('imb_ifvg','IFVG',fvgTembus,warnaNetral);
+ zonaFvg('abbr_ifvg','IFVG',fvgTembus,warnaNetral);
+ // Volume imbalance: celah open terhadap close sebelumnya.
+ for(let i=akhir;i>Math.max(0,akhir-80);i--){
+  if(Math.abs(cs[i].o-cs[i-1].c)>atr*0.3){
+   zona('imb_volume','Volume Imbalance',i-1,
+    Math.max(cs[i].o,cs[i-1].c),akhir+24,
+    Math.min(cs[i].o,cs[i-1].c),warnaNetral);break;}}
+ if(disp&&Math.abs(cs[disp.i].c-cs[disp.i].o)>atr*1.4){
+  tanda('imb_inefficiency','Price Inefficiency',disp.i,cs[disp.i].c,
+   warnaNetral,disp.arah<0);
+  zona('imb_void','Liquidity Void',disp.i,
+   Math.max(cs[disp.i].o,cs[disp.i].c),akhir+24,
+   Math.min(cs[disp.i].o,cs[disp.i].c),warnaNetral);}
+ L('ms_swing_high','Swing High',hiAkhir,warnaBear,true);
+ L('ms_swing_low','Swing Low',loAkhir,warnaBull,false);
+ L('ms_strong_high','Strong High',hiAkhir,warnaBear,true);
+ L('ms_strong_low','Strong Low',loAkhir,warnaBull,false);
+ L('ms_protected_high','Protected High',protectedHi,warnaBear,true);
+ L('ms_protected_low','Protected Low',protectedLo,warnaBull,false);
+ const intHi=hi.filter(t=>t.p<hiBesar.p&&t.p>loBesar.p).slice(-1)[0];
+ const intLo=lo.filter(t=>t.p<hiBesar.p&&t.p>loBesar.p).slice(-1)[0];
+ L('ms_internal','Internal High',intHi,warnaBear,true);
+ L('ms_internal','Internal Low',intLo,warnaBull,false);
+ L('ms_external','External High',hiBesar,warnaBear,true);
+ L('ms_external','External Low',loBesar,warnaBull,false);
+ L('ms_range_high','Range High',hiBesar,warnaBear,true);
+ L('ms_range_low','Range Low',loBesar,warnaBull,false);
+ zona('ms_dealing_range','Dealing Range',Math.min(hiBesar.i,loBesar.i),
+  hiBesar.p,akhir+24,loBesar.p,warnaNetral);
+ zona('kon_dealing_range','Dealing Range',Math.min(hiBesar.i,loBesar.i),
+  hiBesar.p,akhir+24,loBesar.p,warnaNetral);
+ L('liq_eqh','EQH',eqh,warnaBear,true);
+ L('liq_eql','EQL',eql,warnaBull,false);
+ L('abbr_eqh','EQH',eqh,warnaBear,true);
+ L('abbr_eql','EQL',eql,warnaBull,false);
+ L('liq_bsl','BSL',hiAkhir,warnaBear,true);
+ L('liq_ssl','SSL',loAkhir,warnaBull,false);
+ L('abbr_bsl','BSL',hiAkhir,warnaBear,true);
+ L('abbr_ssl','SSL',loAkhir,warnaBull,false);
+ const pool=tren>=0?hiAkhir:loAkhir;
+ L('liq_pool','Liquidity Pool',pool,warnaNetral,tren>=0);
+ L('msnr_pool','Liquidity Pool',pool,warnaNetral,tren>=0);
+ L('liq_resting','Resting Liquidity',eqh||eql,warnaNetral,!!eqh);
+ L('liq_engineered','Engineered Liquidity',eqh||eql,warnaNetral,!!eqh);
+ L('kon_engineering_liquidity','Engineering Liquidity',eqh||eql,
+  warnaNetral,!!eqh);
+ const sesiPool=asia?{i:asia.i2,p:tren>=0?asia.h:asia.l}:null;
+ L('liq_session','Session Liquidity',sesiPool,warnaNetral,tren>=0);
+ L('msnr_session_liquidity','Session Liquidity',sesiPool,warnaNetral,tren>=0);
+ L('liq_stop_cluster','Stop Cluster',eqh||eql,warnaNetral,!!eqh);
+ const idm=swKecil.hi.slice(-1)[0]&&tren>0?swKecil.hi.slice(-1)[0]:
+  swKecil.lo.slice(-1)[0];
+ L('liq_inducement','Inducement',idm,warnaNetral,tren>0);
+ L('abbr_idm','IDM',idm,warnaNetral,tren>0);
+ const garisSesi=(k,teks,seg)=>{
+  if(!seg)return;
+  garis(k,teks+' High',seg.i1,seg.h,warnaBear,true);
+  garis(k,teks+' Low',seg.i1,seg.l,warnaBull,false);};
+ garisSesi('ses_asian','Asian',asia);
+ garisSesi('ses_london','London',london);
+ garisSesi('ses_ny','NY',ny);
+ if(asia)zona('msnr_asian_range','Asian Range',asia.i1,asia.h,
+  asia.i2+24,asia.l,warnaNetral);
+ if(london)tanda('msnr_london_open','London Open',london.i1,london.o,
+  warnaNetral,false);
+ if(ny)tanda('msnr_ny_open','NY Open',ny.i1,ny.o,warnaNetral,false);
+ if(openHari){garis('ses_midnight_open','Midnight Open',openHari.i,
+   openHari.o,warnaNetral,false);
+  garis('ses_daily_open','Daily Open',openHari.i,openHari.o,
+   warnaNetral,false);}
+ if(openMinggu)garis('ses_weekly_open','Weekly Open',openMinggu.i,
+  openMinggu.o,warnaNetral,false);
+ if(openBulan)garis('ses_monthly_open','Monthly Open',openBulan.i,
+  openBulan.o,warnaNetral,false);
+ if(harian.PDH)garis('ses_pdh_pdl','PDH',akhir-40,harian.PDH,warnaBear,true);
+ if(harian.PDL)garis('ses_pdh_pdl','PDL',akhir-40,harian.PDL,warnaBull,false);
+ if(harian.PWH)garis('ses_pwh_pwl','PWH',akhir-40,harian.PWH,warnaBear,true);
+ if(harian.PWL)garis('ses_pwh_pwl','PWL',akhir-40,harian.PWL,warnaBull,false);
+ garis('psy_big_figure','Big Figure',akhir-40,bigFigure,warnaNetral,
+  bigFigure>harga);
+ garis('psy_round','Round Number',akhir-40,roundTerdekat,warnaNetral,
+  roundTerdekat>harga);
+ garis('psy_quarter','Quarter Level',akhir-40,quarterTerdekat,
+  warnaNetral,quarterTerdekat>harga);
+ zona('psy_premium','Premium',Math.min(hiBesar.i,loBesar.i),hiBesar.p,
+  akhir+24,mid,warnaBear);
+ zona('kon_premium','Premium',Math.min(hiBesar.i,loBesar.i),hiBesar.p,
+  akhir+24,mid,warnaBear);
+ zona('psy_discount','Discount',Math.min(hiBesar.i,loBesar.i),mid,
+  akhir+24,loBesar.p,warnaBull);
+ zona('kon_discount','Discount',Math.min(hiBesar.i,loBesar.i),mid,
+  akhir+24,loBesar.p,warnaBull);
+ garis('psy_equilibrium','Equilibrium',Math.min(hiBesar.i,loBesar.i),mid,
+  warnaNetral,false);
+ // Entry gaya MSNR: refinement zona dalam, confirmation, sniper,
+ // dan horizon scalping/intraday/swing/position dari POI.
+ if(poi){
+  const tengahPoi=(poi.atas+poi.bawah)/2;
+  zona('msnr_refinement','Refinement',poi.i,
+   tengahPoi+(poi.atas-poi.bawah)*0.25,akhir+24,
+   tengahPoi-(poi.atas-poi.bawah)*0.25,warnaNetral);
+  const arahEntry=tren>=0?1:-1;
+  const slEntry=tengahPoi-arahEntry*atr;
+  const gaya=[['msnr_confirmation_entry','Confirmation Entry',1],
+   ['msnr_sniper_entry','Sniper Entry',1],
+   ['msnr_scalping','Scalping',0.5],['msnr_intraday','Intraday',1],
+   ['msnr_swing_trade','Swing Trade',2],
+   ['msnr_position_trade','Position Trade',4]];
+  for(const g of gaya)
+   tanda(g[0],g[1]+' '+formatHarga(tengahPoi)+' SL '+
+    formatHarga(slEntry)+' TP '+
+    formatHarga(tengahPoi+arahEntry*atr*g[2]*1.5),
+    akhir,tengahPoi,arahEntry>0?warnaBull:warnaBear,arahEntry<0);
+  tanda('exec_entry_model','Entry Model Level',akhir,tengahPoi,
+   warnaNetral,arahEntry<0);
+  zona('narr_poi','POI',poi.i,poi.atas,akhir+24,poi.bawah,warnaNetral);
+  zona('abbr_poi','POI',poi.i,poi.atas,akhir+24,poi.bawah,warnaNetral);}
+ if(brAkhir){
+  const namaBr=brAkhir.balik?'CHOCH':'BOS';
+  tanda('exec_bos','BOS Level',brAkhir.ke,brAkhir.dari.p,
+   brAkhir.arah>0?warnaBull:warnaBear,brAkhir.arah<0);
+  tanda('abbr_bos','BOS',brAkhir.ke,brAkhir.dari.p,
+   brAkhir.arah>0?warnaBull:warnaBear,brAkhir.arah<0);
+  if(brAkhir.balik){
+   tanda('exec_choch','CHOCH Level',brAkhir.ke,brAkhir.dari.p,
+    warnaNetral,brAkhir.arah<0);
+   tanda('abbr_choch','CHOCH',brAkhir.ke,brAkhir.dari.p,
+    warnaNetral,brAkhir.arah<0);}
+  tanda('exec_mss','MSS Level',brAkhir.ke,x.C[brAkhir.ke],
+   brAkhir.arah>0?warnaBull:warnaBear,brAkhir.arah<0);
+  tanda('abbr_mss','MSS',brAkhir.ke,x.C[brAkhir.ke],
+   brAkhir.arah>0?warnaBull:warnaBear,brAkhir.arah<0);
+  tanda('abbr_bms','BMS',brAkhir.ke,x.C[brAkhir.ke],warnaNetral,
+   brAkhir.arah<0);
+  tanda('exec_confirmation','Confirmation Level',brAkhir.ke,
+   x.C[brAkhir.ke],warnaNetral,brAkhir.arah<0);
+  tanda('exec_repricing','Repricing Level',brAkhir.ke,
+   x.C[brAkhir.ke],warnaNetral,brAkhir.arah<0);
+  tanda('kon_repricing','Repricing',brAkhir.ke,x.C[brAkhir.ke],
+   warnaNetral,brAkhir.arah<0);}
+ // CISD: tutup menembus open candle berlawanan sebelumnya.
+ for(let i=akhir;i>Math.max(0,akhir-80);i--){
+  const c=cs[i],p=cs[i-1];
+  if((c.c>p.o&&p.c<p.o)||(c.c<p.o&&p.c>p.o)){
+   tanda('exec_cisd','CISD Level',i,c.c,warnaNetral,c.c<c.o);
+   tanda('abbr_cisd','CISD',i,c.c,warnaNetral,c.c<c.o);break;}}
+ // Fase narasi dari rentang sesi dan tren.
+ const faseZona=(k,teks,seg,warna)=>{if(seg)zona(k,teks,seg.i1,seg.h,
+  seg.i2+24,seg.l,warna);};
+ faseZona('narr_accumulation','Accumulation Area',asia,warnaNetral);
+ faseZona('kon_accumulation','Accumulation',asia,warnaNetral);
+ faseZona('narr_manipulation_zone','Manipulation Zone',london,warnaBear);
+ faseZona('kon_manipulation','Manipulation',london,warnaBear);
+ faseZona('narr_distribution','Distribution Area',ny,warnaBull);
+ faseZona('kon_distribution','Distribution',ny,warnaBull);
+ if(asia&&london&&ny)tanda('abbr_amd','AMD',ny.i1,ny.o,warnaNetral,false);
+ if(konsolidasi||kompresi){
+  zona('narr_reaccumulation','Reaccumulation',Math.max(0,akhir-40),
+   Math.max(...x.H.slice(-40)),akhir+24,
+   Math.min(...x.L.slice(-40)),warnaNetral);
+  zona('kon_reaccumulation','Reaccumulation',Math.max(0,akhir-40),
+   Math.max(...x.H.slice(-40)),akhir+24,
+   Math.min(...x.L.slice(-40)),warnaNetral);
+  tanda('kon_consolidation','Consolidation',akhir,harga,warnaNetral,true);}
+ if(brAkhir)tanda('narr_delivery_shift','Delivery Shift Zone',
+  brAkhir.ke,x.C[brAkhir.ke],warnaNetral,brAkhir.arah<0);
+ // Singkatan lain.
+ const oclCandle=disp?cs[disp.i]:cAkhir;
+ garis('abbr_ocl','OCL',disp?disp.i:akhir,oclCandle.o,warnaNetral,false);
+ garis('abbr_ocl','OCL',disp?disp.i:akhir,oclCandle.c,warnaNetral,true);
+ L('abbr_rbs','RBS',flipHi?{i:flipHi.ke,p:flipHi.dari.p}:null,warnaBull,false);
+ L('abbr_sbr','SBR',flipLo?{i:flipLo.ke,p:flipLo.dari.p}:null,warnaBear,true);
+ for(const nama of ['DBR','RBD','DBD']){
+  const z=polaBase(nama);
+  if(z)zona('abbr_'+nama.toLowerCase(),nama,z.i,z.atas,akhir+24,
+   z.bawah,warnaNetral);}
+ if(poi)zona('abbr_pd_array','PD Array',poi.i,poi.atas,akhir+24,
+  poi.bawah,warnaNetral);
+ // SMT butuh simbol pembanding: jujur, tidak digambar palsu.
+ if(on('abbr_smt'))belum.push('SMT (perlu simbol pembanding)');
+ const qm=breaks.filter(b=>b.balik).slice(-1)[0];
+ if(qm)tanda('abbr_qm','QM',qm.ke,qm.dari.p,warnaNetral,qm.arah<0);
+ tanda('abbr_htf','HTF '+(arahBias>0?'naik':arahBias<0?'turun':'datar'),
+  Math.max(0,akhir-30),harga,warnaNetral,arahBias<0);
+ tanda('abbr_ltf','LTF '+(tren>0?'naik':tren<0?'turun':'datar'),
+  akhir,harga,warnaNetral,tren<0);
+ // Konsep MSNR.
+ if(sweep){tanda('kon_sweep','Sweep',sweep.i,sweep.ekstrem,
+   warnaNetral,sweep.ekstrem>harga);
+  tanda('kon_grab','Grab',sweep.i,sweep.ekstrem,warnaNetral,
+   sweep.ekstrem>harga);
+  tanda('kon_stop_hunt','Stop Hunt',sweep.i,sweep.ekstrem,
+   warnaNetral,sweep.ekstrem>harga);
+  tanda('kon_fakeout','Fakeout',sweep.i,sweep.ekstrem,
+   warnaNetral,sweep.ekstrem>harga);
+  tanda('kon_trap_move','Trap Move',sweep.i,sweep.ekstrem,
+   warnaNetral,sweep.ekstrem>harga);
+  tanda('kon_turtle_soup','Turtle Soup',sweep.i,sweep.ekstrem,
+   warnaNetral,sweep.ekstrem>harga);
+  if(jamKini!==null&&jamKini>=14&&jamKini<20)
+   tanda('kon_judas_swing','Judas Swing',sweep.i,sweep.ekstrem,
+    warnaNetral,sweep.ekstrem>harga);}
+ if(disp)tanda('kon_expansion','Expansion',disp.i,cs[disp.i].c,
+  disp.arah>0?warnaBull:warnaBear,disp.arah<0);
+ const retrace=tren>0?loAkhir:hiAkhir;
+ L('kon_retracement','Retracement',retrace,warnaNetral,tren<0);
+ if(brAkhir&&!brAkhir.balik)tanda('kon_continuation','Continuation',
+  brAkhir.ke,x.C[brAkhir.ke],warnaNetral,brAkhir.arah<0);
+ if(brAkhir&&brAkhir.balik)tanda('kon_reversal','Reversal',
+  brAkhir.ke,x.C[brAkhir.ke],warnaNetral,brAkhir.arah<0);
+ L('kon_internal_structure','Internal Structure',intHi||intLo,
+  warnaNetral,!!intHi);
+ L('kon_external_structure','External Structure',hiBesar,warnaBear,true);
+ L('kon_external_structure','External Structure',loBesar,warnaBull,false);
+ L('kon_range_high','Range High',hiBesar,warnaBear,true);
+ L('kon_range_low','Range Low',loBesar,warnaBull,false);
+ if(killzone)tanda('kon_killzone','Killzone',akhir,harga,warnaNetral,true);
+ // Wyckoff spring/upthrust/UTAD dari sweep range.
+ if(sweepLo&&sweepLo.p<=loBesar.p+atr){
+  tanda('kon_wyckoff','Wyckoff',sweepLo.i,sweepLo.ekstrem,warnaBull,false);
+  tanda('kon_spring','Spring',sweepLo.i,sweepLo.ekstrem,warnaBull,false);}
+ if(sweepHi&&sweepHi.p>=hiBesar.p-atr){
+  tanda('kon_wyckoff','Wyckoff',sweepHi.i,sweepHi.ekstrem,warnaBear,true);
+  tanda('kon_upthrust','Upthrust',sweepHi.i,sweepHi.ekstrem,warnaBear,true);
+  tanda('kon_utad','UTAD',sweepHi.i,sweepHi.ekstrem,warnaBear,true);}
+ if(kompresi)tanda('kon_compression','Compression',akhir,harga,
+  warnaNetral,true);
+ if(brAkhir)tanda('kon_momentum_shift','Momentum Shift',brAkhir.ke,
+  x.C[brAkhir.ke],warnaNetral,brAkhir.arah<0);
+ L('kon_weak_high','Weak High',eqh,warnaBear,true);
+ L('kon_weak_low','Weak Low',eql,warnaBull,false);
+ L('kon_strong_high','Strong High',hiAkhir,warnaBear,true);
+ L('kon_strong_low','Strong Low',loAkhir,warnaBull,false);
+ const aktif=PENANDAAN_THE_THINK.filter(p=>on(p[0]));
+ const tampil=aktif.filter(p=>ditemukan[p[0]]);
+ const tidakTampil=aktif.filter(p=>!ditemukan[p[0]])
+  .map(p=>p[1]);
+ const perGrup={};
+ for(const p of tampil){perGrup[p[2]]=perGrup[p[2]]||[];
+  if(!perGrup[p[2]].includes(p[1]))perGrup[p[2]].push(p[1]);}
+ const rincian=['The-Think · '+tampil.length+' dari '+
+   aktif.length+' penandaan menyala tampil · harga di '+
+   Math.round(posisi*100)+'% dealing range ('+
+   (posisi<0.5?'discount':'premium')+') · tren '+
+   (tren>0?'naik':tren<0?'turun':'belum jelas')+
+   ' · HTF '+(arahBias>0?'naik':arahBias<0?'turun':'datar')+
+   (killzone?' · killzone aktif':'')];
+ for(const g of Object.keys(perGrup))
+  rincian.push(g+': '+perGrup[g].join(', '));
+ if(tidakTampil.length)rincian.push('Belum terbentuk di '+
+  'candle ini: '+[...new Set(tidakTampil.concat(belum))]
+  .join(', '));
+ rincian.push('Analisis saja, bukan perintah entry.');
+ return {bentuk:bentuk,rincian:rincian,
+  catatan:'The-Think: '+tampil.length+'/'+aktif.length+
+   ' penandaan tampil ('+Object.keys(perGrup).join(', ')+
+   '); yang belum terbentuk disebut jujur di rincian. '+
+   'Analisis saja, bukan perintah entry.'};
+}
+const defTheThink={swing:8,transparansi:0.08,maksLabel:80,
+ warnaBull:'#26a69a',warnaBear:'#ef5350',
+ warnaNetral:'#f7b731',tebal:1.6,label:11};
+for(const p of PENANDAAN_THE_THINK)defTheThink['tt_'+p[0]]=1;
+daftarIndBaru('the-think','The-Think','The-Think',
+ 'Indikator penandaan lengkap THETHINK: Key Levels, '+
+ 'Support & Resistance, Candle & Price Action, '+
+ 'Institutional/Imbalance Key Level, Market Structure/ '+
+ 'Liquidity Key Level, Session/Psychological Key Level, '+
+ 'MSNR, Execution/Advanced Narrative Level, singkatan '+
+ 'OCL RBS DBR RBD DBD SBR IDM BOS CHOCH MSS EQH EQL SSL '+
+ 'BSL OB BB MB IFVG FVG POI PD Array SMT AMD CISD QM BMS '+
+ 'HTF LTF, dan konsep Sweep sampai Weak/Strong High Low. '+
+ 'Tiap penandaan centangan sendiri di pengaturan '+
+ '(1 tampil, 0 mati), label isinya saja. Dihitung sendiri '+
+ 'dari candle. Analisis saja, bukan perintah entry.',
+ defTheThink,(cs,s,x)=>bentukTheThink(cs,s,x));
+for(const p of PENANDAAN_THE_THINK)
+ NAMA_PENGATURAN['tt_'+p[0]]='The-Think · '+p[2]+' · '+p[1];
+if(typeof KATEGORI_INDIKATOR!=='undefined'&&
+   !KATEGORI_INDIKATOR.includes('The-Think'))
+ KATEGORI_INDIKATOR.splice(2,0,'The-Think');
 // Kategori komunitas masuk rel menu indikator.
 if(typeof KATEGORI_INDIKATOR!=='undefined'&&
    !KATEGORI_INDIKATOR.includes('Komunitas'))
