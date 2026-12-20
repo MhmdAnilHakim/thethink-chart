@@ -2861,6 +2861,13 @@ async function muatRiwayat(percobaan){
     if(typeof renderAnalisis==='function')renderAnalisis();
     return;
   }
+  // Pindah timeframe/instrumen cepat berulang: hanya permintaan
+  // terakhir yang menembak jaringan, yang terlewati tidak
+  // menghabiskan batas candle server (429 chart kosong).
+  if(percobaan===0){
+    await new Promise(r=>setTimeout(r,180));
+    if(ke!==muatKe)return;
+  }
   let galatExness='',cobaLagiSesudah=0;
   const tfMinta=tfLabel.startsWith('X')&&tfDasarKhusus?
     tfDasarKhusus:tfLabel;
@@ -2883,8 +2890,9 @@ async function muatRiwayat(percobaan){
       encodeURIComponent(pairMinta)+'&tf='+tfMintaLabel+
       '&limit='+limit,{},25000);
     const d=await r.json().catch(()=>({}));
-    if(!r.ok||!Array.isArray(d.candles)||!d.candles.length)
-      throw new Error(d.galat||'candle publik cadangan tidak tersedia');
+    if(!r.ok||!Array.isArray(d.candles)||!d.candles.length){
+      const e=new Error(d.galat||'candle publik cadangan tidak tersedia');
+      e.retry=+d.retry_after||0;throw e;}
     let daftar=d.candles.map(c=>({t:+c.t,o:+c.o,h:+c.h,l:+c.l,
       c:+c.c,v:+c.v||0}));
     if(tfMintaLabel.startsWith('X')||TF_PETA[tfMintaLabel].dasar)
@@ -2910,13 +2918,17 @@ async function muatRiwayat(percobaan){
            labelAktif));
       }
       return hasil;
-    }).catch(e=>({galat:String(e.message||e)})):null;
-  if(CANDLE_EXNESS.includes(pairAktif)){
+    }).catch(e=>({galat:String(e.message||e),retry:+e.retry||0})):null;
+  if(CANDLE_EXNESS.includes(pairAktif)&&
+     !(typeof kunciSaya!=='undefined'&&kunciSaya&&
+       !kunciSaya.terhubung)){
+    // Kunci diketahui belum tersambung: jangan tembak candle
+    // Exness tiap pindah timeframe (409 + menghabiskan batas).
     try{
-      const r=await fetch('/api/candle?instrumen='+
+      const r=await fetchBatasWaktu('/api/candle?instrumen='+
         encodeURIComponent(pairAktif)+'&tf='+tfMinta+'&limit='+
         (tfMinta===tfLabel?jumlahCandleTf(tfLabel)
-         :jumlahCandleTf(tfMinta)));
+         :jumlahCandleTf(tfMinta)),{},25000);
       const d=await r.json().catch(()=>({}));
       if(ke!==muatKe)return;
       if(r.ok&&Array.isArray(d.candles)&&d.candles.length){
@@ -2946,6 +2958,8 @@ async function muatRiwayat(percobaan){
     }
     galatExness=(galatExness?galatExness+'; ':'')+
       ((hasil&&hasil.galat)||'candle publik cadangan tidak tersedia');
+    if(hasil&&hasil.retry)cobaLagiSesudah=
+      Math.max(cobaLagiSesudah,hasil.retry);
   }
   if(simbol){
     // Cadangan terakhir: Binance langsung dari browser.
@@ -3018,6 +3032,43 @@ async function muatRiwayat(percobaan){
   // chart dan Analisis bila timeframe ini pernah termuat: pakai
   // cache halaman berlabel apa adanya.
   if(pakaiCacheCandleHalaman('muat ulang gagal: '+galatExness))return;
+  // Belum pernah termuat di timeframe ini tapi timeframe lebih
+  // kecil instrumen sama ada di cache halaman: gabungkan jadi
+  // timeframe ini berlabel cache, chart tidak kosong saat 429.
+  if(TF_MS[tfLabel]){
+    let terbaik=null;
+    for(const kunci of Object.keys(cacheCandleHalaman)){
+      const pisah=kunci.split('|');
+      if(pisah[0]!==pairAktif||!TF_MS[pisah[1]])continue;
+      if(TF_MS[pisah[1]]>=TF_MS[tfLabel])continue;
+      if(TF_MS[tfLabel]%TF_MS[pisah[1]]!==0)continue;
+      const simpanLain=cacheCandleHalaman[kunci];
+      if(!simpanLain.candles||simpanLain.candles.length<30)continue;
+      if(!terbaik||TF_MS[pisah[1]]>TF_MS[terbaik[0]])
+        terbaik=[pisah[1],simpanLain];
+    }
+    if(terbaik){
+      const gabung=gabungCandlePublik(
+        terbaik[1].candles.map(c=>Object.assign({},c)),tfLabel);
+      if(gabung.length>=5){
+        candles=gabung;sumberCandle=terbaik[1].sumber;
+        galatCandle='';memuatCandle=false;
+        document.getElementById('sumber').textContent=
+          'Candle '+labelAktif+' '+tfNama(tfLabel)+
+          ' digabung dari cache '+tfNama(terbaik[0])+
+          ' halaman ini (muat ulang gagal: '+galatExness+')';
+        document.getElementById('harga').textContent=
+          Number(candles[candles.length-1].c).toLocaleString('en-US');
+        gambar();gambarLegenda();setup();
+        if(sumberCandle==='publik')sambung();
+        // Segarkan diam-diam sesudah batas permintaan lewat.
+        if(cobaLagiSesudah>0&&percobaan<3)
+          setTimeout(()=>{if(ke===muatKe)muatRiwayat(percobaan+1);},
+            Math.min(cobaLagiSesudah,65)*1000);
+        return;
+      }
+    }
+  }
   document.getElementById('sumber').textContent=
     galatExness||('Belum ada candle untuk '+pairAktif);
   memuatCandle=false;
@@ -3025,6 +3076,17 @@ async function muatRiwayat(percobaan){
   // yang gagal sesaat (timeout) pulih sendiri tanpa pengguna
   // memuat ulang halaman. Batas 429 dihormati: tidak ditembak
   // lagi dalam hitungan detik.
+  if(percobaan<3&&cobaLagiSesudah>5){
+    // Batas permintaan 429: tunggu retry_after server lalu coba
+    // lagi sendiri, chart pulih tanpa pengguna memuat ulang.
+    galatCandle='batas permintaan candle, mencoba lagi dalam '+
+      Math.min(cobaLagiSesudah,65)+' detik…';
+    memuatCandle=false;gambar();
+    if(typeof renderAnalisis==='function')renderAnalisis();
+    setTimeout(()=>{if(ke===muatKe)muatRiwayat(percobaan+1);},
+      Math.min(cobaLagiSesudah,65)*1000);
+    return;
+  }
   if(percobaan<2&&cobaLagiSesudah<=5){
     galatCandle='memuat ulang candle… (percobaan '+(percobaan+2)+')';
     memuatCandle=true;gambar();
