@@ -4572,48 +4572,44 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
   }
   const labelAntri=[];
   const skalaTerpasangY=[];
+  // Gaya MAPPING (contoh THETHINK 2026-12-20 11:55 WIB):
+  // semua indikator label kurung kecil di garis/zonanya,
+  // bukan panel daftar.
   const antre=(teks,x,y,warna,ukuran)=>{
-    if(teks)labelAntri.push({teks:teks,x:x,y:y,warna:warna,
-      ukuran:ukuran,prio:prioritasLabel(teks)});};
+    if(!teks)return;
+    let t=String(teks);
+    if(t.length<72&&t[0]!=='[')t='[ '+t.toUpperCase()+' ]';
+    labelAntri.push({teks:t,x:x,y:y,warna:warna,
+      ukuran:Math.min(ukuran||10,10),
+      prio:prioritasLabel(teks)});};
   for(const b of bentuk){
     const s=b.s||{};
-    const ukuran=Math.min(s.label||11,plotW<430?10:11);
+    const ukuran=Math.min(s.label||10,plotW<430?9:10);
     ctx.font='bold '+ukuran+'px sans-serif';
     if(b.jenis==='catatan'||b.jenis==='rincian'){
-      if(fase!=='label')continue;
-      // Catatan/rincian dibungkus per baris dan diletakkan di atas
-      // tombol Analisis + kontrol zoom bawah, supaya skor/alasan
-      // terbaca utuh tidak terpotong dan tidak tertutup overlay
-      // (keluhan THETHINK 2026-12-20 09:38 WIB).
-      ctx.font=(b.jenis==='rincian'?'9px':'10px')+' sans-serif';
-      const lebarKotak=Math.min(plotW-16,344);
-      const bungkus=teks=>{
-        const baris=[];let kini='';
-        for(const kata of String(teks).split(' ')){
-          const coba=kini?kini+' '+kata:kata;
-          if(ctx.measureText(coba).width>lebarKotak-12&&kini){
-            baris.push(kini);kini=kata;
-          }else kini=coba;
-        }
-        if(kini)baris.push(kini);
-        return baris;};
-      let baris=b.jenis==='rincian'?
-        (b.baris||[]).flatMap(bungkus):bungkus(b.teks);
-      const maksBaris=b.jenis==='rincian'?11:2;
-      if(baris.length>maksBaris)
-        baris=baris.slice(0,maksBaris-1).concat(
-          [baris[maksBaris-1]+' …']);
-      const tinggiKotak=baris.length*13+8;
-      const yBawahCat=plotH-118-catatanOffset;
-      catatanOffset+=tinggiKotak+4;catatanKe++;
-      const yCat=yBawahCat-tinggiKotak;
-      if(yCat<66)continue;
-      ctx.fillStyle='rgba(19,23,34,.88)';
-      ctx.fillRect(8,yCat,lebarKotak,tinggiKotak);
-      ctx.strokeStyle='rgba(120,123,134,.45)';
-      ctx.strokeRect(8,yCat,lebarKotak,tinggiKotak);
-      ctx.fillStyle=b.warna;
-      baris.forEach((t,j)=>ctx.fillText(t,14,yCat+14+j*13));
+      // MAPPING: panel daftar tidak digambar. Rincian tetap ada
+      // sebagai data; catatan cukup satu baris kecil di bawah.
+      if(fase!=='label'||b.jenis==='rincian')continue;
+      ctx.font='9px sans-serif';ctx.fillStyle=b.warna;
+      const tCat=String(b.teks||'').slice(0,86);
+      ctx.fillText('[ '+tCat.toUpperCase()+' ]',8,
+        plotH-104-catatanOffset);
+      catatanOffset+=13;catatanKe++;
+      continue;
+    }
+    if(b.jenis==='lingkaran'){
+      // Lingkaran Fibonacci mapping: elips tipis mengelilingi
+      // dealing range, label kurung kecil di puncaknya.
+      if(b.i2<iAwal||b.i1>iAkhir)continue;
+      const cx=(X(b.i1)+X(b.i2))/2,cy=(Y(b.atas)+Y(b.bawah))/2;
+      const rx=Math.max(8,Math.abs(X(b.i2)-X(b.i1))/2);
+      const ry=Math.max(8,Math.abs(Y(b.bawah)-Y(b.atas))/2);
+      if(fase==='zona'){
+        ctx.strokeStyle=rgbaInd(b.warna,0.55);ctx.lineWidth=1;
+        ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);
+        ctx.stroke();
+      }else if(b.teks&&!b.tanpaLabel)
+        antre(b.teks,cx-52,cy-ry-4,b.warna,ukuran);
       continue;
     }
     if(b.jenis==='arsir'){
@@ -4634,9 +4630,9 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
           ctx.beginPath();ctx.moveTo(kiri,(y1+y2)/2);
           ctx.lineTo(kanan,(y1+y2)/2);ctx.stroke();
         }else{
-          ctx.fillStyle=rgbaInd(b.warna,
+          ctx.fillStyle=rgbaInd(b.warna,Math.min(0.14,
             b.alpha!==undefined?b.alpha:
-            s.transparansi===undefined?0.08:s.transparansi);
+            s.transparansi===undefined?0.06:s.transparansi));
           ctx.fillRect(kiri,Math.min(y1,y2),
             Math.max(2,kanan-kiri),Math.abs(y2-y1));
           ctx.strokeStyle=rgbaInd(b.warna,0.6);ctx.lineWidth=1;
@@ -4646,20 +4642,22 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
       }else if(b.teks&&!b.tanpaLabel&&kanan>40&&
           (!kunciZona(b.teks)||zonaBerlabel.has(b))){
         // Label zona di tepi kanan zona (terbaru), anti-tumpuk nanti.
-        antre(b.teks,kanan-ctx.measureText(b.teks).width-8,
-          Math.min(y1,y2)+13,b.warna,ukuran);
+        antre(b.teks,Math.max(4,kiri+6),
+          Math.min(y1,y2)+11,b.warna,ukuran);
       }
       continue;
     }
     if(b.jenis==='garis'){
       if(fase!=='label'||b.i2<iAwal||b.i1>iAkhir)continue;
-      ctx.strokeStyle=b.warna;ctx.lineWidth=s.tebal||1.5;
+      ctx.strokeStyle=b.warna;
+      ctx.lineWidth=Math.min(s.tebal||1.2,1.4);
       ctx.setLineDash(b.titik?[2,4]:b.putus?[6,5]:[]);
       ctx.beginPath();ctx.moveTo(X(b.i1),Y(b.p1));
       ctx.lineTo(Math.min(X(b.i2),plotW),Y(b.p2));ctx.stroke();
       ctx.setLineDash([]);
       if(b.teks&&!b.tanpaLabel)antre(b.teks,
-        Math.min(X((b.i1+b.i2)/2),plotW-96),Y(b.p1)-5,b.warna,ukuran);
+        Math.max(4,Math.min(X(b.i1)+6,plotW-120)),
+        Y(b.p1)-4,b.warna,ukuran);
       continue;
     }
     if(b.jenis==='label'){
@@ -4808,7 +4806,7 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
     const terpasang=[{x:0,y:0,w:Math.min(plotW*0.78,380),h:plotW<430?150:62},
       // Cadangan area tombol Analisis kiri bawah + kontrol zoom
       // tengah bawah + panel catatan/rincian di atasnya.
-      {x:0,y:plotH-248,w:Math.min(plotW,352),h:248}];
+      {x:0,y:plotH-96,w:Math.min(plotW,352),h:96}];
     const perTeks={};
     for(const L of labelAntri){
       const kunciTeks=L.teks.replace(/[0-9][0-9.,%]*/g,'#');
@@ -5594,6 +5592,8 @@ function bukaLayout(i){
  layoutAktif=l.nama;
  document.getElementById('nama-layout').textContent=l.nama;
  indAktif=l.indikator||{};indSembunyi=l.sembunyi||{};
+ Object.keys(indAktif).forEach(id=>{
+  if(!REGISTRI_INDIKATOR[id])delete indAktif[id];});
  if(l.atur)aturChart=Object.assign({},aturChart,l.atur);
  if(l.kisi){kisiLayout=Object.assign({},kisiLayout,l.kisi);
   kisiLayout.sinkron=Object.assign(
@@ -12731,75 +12731,12 @@ function bentukStrukturKom(cs,s,x,mode){
    putus:true});}
  return {bentuk:bentuk};}
 const PARAM_KOM={swing:8,transparansi:0.08,maksZona:6};
+// THETHINK 2026-12-20: "Yang komunitas hapus aja". Komponen
+// khas (QM/OCL/OB/FVG/VA/SNR/dll) tetap, kategorinya Komponen.
 function daftarKom(id,nama,desk,hitung,params){
- daftarIndBaru(id,nama,'Komunitas',desk+' Dihitung sendiri dari '+
-  'candle yang tampil; bukan produk pembuat aslinya dan tidak '+
-  'diklaim sama persis.',Object.assign({},PARAM_KOM,params||{}),
+ daftarIndBaru(id,nama,'Komponen',desk+' Dihitung sendiri dari '+
+  'candle yang tampil.',Object.assign({},PARAM_KOM,params||{}),
   hitung);}
-daftarKom('kom-smc','SMC Komunitas (konsep umum)',
- 'Konsep SMC umum indikator komunitas populer: struktur, OB, FVG, likuiditas, premium/discount.',
- (cs,s,x)=>bentukStrukturKom(cs,s,x,'smc'));
-daftarKom('kom-ob','Order Block Komunitas',
- 'Konsep order block umum ala indikator komunitas.',
- (cs,s,x)=>bentukStrukturKom(cs,s,x,'ob'));
-daftarKom('kom-likuiditas','Likuiditas Komunitas',
- 'Garis BSL/SSL dan sapuan likuiditas konsep umum komunitas.',
- (cs,s,x)=>bentukStrukturKom(cs,s,x,'likuiditas'));
-daftarKom('kom-tren','Tren Komunitas',
- 'Pita tren EMA cepat/lambat + Supertrend konsep umum komunitas.',
- (cs,s,x)=>{const cepat=emaA(x.C,20),lambat=emaA(x.C,50);
-  const st=INDIKATOR_BARU.supertrend(cs,
-   Object.assign({},s,{periode:10,deviasi:3}),x);
-  return {overlay:[[cepat,s.warnaBull,'EMA 20'],
-   [lambat,s.warnaBear,'EMA 50']].concat(st.overlay||[])};});
-daftarKom('kom-smc-volume','SMC + Volume Komunitas',
- 'Konsep SMC umum indikator komunitas populer, ditambah panel volume.',
- (cs,s,x)=>{const dasar=bentukStrukturKom(cs,s,x,'smc');
-  if(x.adaVolume)dasar.panel={teks:'Volume',batang:x.V,
-   seri:[[smaA(x.V,20),s.warnaNetral,'Rata-rata volume']]};
-  else dasar.catatan='Volume belum tersedia dari candle ini.';
-  return dasar;});
-daftarKom('kom-volume','Volume Komunitas',
- 'Panel volume + VWAP konsep umum komunitas.',
- (cs,s,x)=>{const t=perluVolume(x);if(t)return t;
-  return {overlay:[[seriVWAPUmum(cs),s.warnaNetral,'VWAP']],
-   panel:{teks:'Volume',batang:x.V,
-    seri:[[smaA(x.V,20),s.warnaNetral,'Rata-rata volume']]}};});
-daftarKom('kom-chartprime','Momentum Tren Komunitas',
- 'Konsep momentum/tren umum indikator komunitas populer: EMA + RSI + MACD ringkas.',
- (cs,s,x)=>{const r=rsiA(x.C,14);
-  const macd=peta2(emaA(x.C,12),emaA(x.C,26),(a,b)=>a-b);
-  return {overlay:[[emaA(x.C,20),s.warnaBull,'EMA 20'],
-    [emaA(x.C,50),s.warnaBear,'EMA 50']],
-   panel:{teks:'RSI + MACD',seri:[[r,s.warnaBull,'RSI'],
-    [macd,s.warnaNetral,'MACD']],garis:[30,70]}};});
-daftarKom('kom-zeiierman','Mean Reversion Komunitas',
- 'Konsep mean-reversion umum indikator komunitas populer: pita Bollinger + RSI.',
- (cs,s,x)=>{const bb=seriBollinger(cs,20,2);
-  return {overlay:[[bb.atas,s.warnaBear,'BB atas'],
-    [bb.tengah,s.warnaNetral,'BB tengah'],
-    [bb.bawah,s.warnaBull,'BB bawah']],
-   panel:{teks:'RSI',min:0,maks:100,garis:[30,70],
-    seri:[[rsiA(x.C,14),s.warnaBull,'RSI']]}};});
-daftarKom('kom-quantalgo','Tren Kuantitatif Komunitas',
- 'Konsep tren kuantitatif umum indikator komunitas populer: HMA + ADX.',
- (cs,s,x)=>{const hma=INDIKATOR_BARU.hma(cs,
-   Object.assign({},s,{periode:20}),x);
-  const adx=INDIKATOR_BARU.adx(cs,
-   Object.assign({},s,{periode:14}),x);
-  return {overlay:hma.overlay,panel:adx.panel};});
-daftarKom('smart-money-kom','Smart Money Concepts (buatan sendiri)',
- 'BOS/CHoCH, OB, FVG, premium/discount buatan sendiri.',
- (cs,s,x)=>bentukStrukturKom(cs,s,x,'smc'));
-daftarKom('ict-kom','ICT Concepts (buatan sendiri)',
- 'Sweep, FVG, CISD, killzone konsep ICT umum buatan sendiri.',
- (cs,s,x)=>{const dasar=bentukStrukturKom(cs,s,x,'ict');
-  arsirKillzone(cs,s,dasar.bentuk);return dasar;});
-daftarKom('msnr-kom','MSNR (buatan sendiri)',
- 'Struktur + zona SNR + BSL/SSL buatan sendiri.',
- (cs,s,x)=>{const dasar=bentukStrukturKom(cs,s,x,'msnr');
-  const lik=bentukStrukturKom(cs,s,x,'likuiditas');
-  dasar.bentuk=dasar.bentuk.concat(lik.bentuk);return dasar;});
 daftarKom('volume-profile-kom','Volume Profile',
  'Profil volume per tingkat harga dari candle yang tampil + POC/VAH/VAL.',
  (cs,s,x)=>{const t=perluVolume(x);if(t)return t;
@@ -12848,221 +12785,6 @@ daftarKom('mitigation-kom','Mitigation Block',
 daftarKom('premium-discount-kom','Premium / Discount',
  'Zona premium/discount/equilibrium rentang swing.',
  (cs,s,x)=>bentukStrukturKom(cs,s,x,'premium'));
-daftarKom('killzone-kom','Killzone',
- 'Arsir killzone 14-17 dan 19-23 WIB.',
- (cs,s,x)=>{const bentuk=[];arsirKillzone(cs,s,bentuk);
-  return {bentuk:bentuk};});
-daftarKom('session-kom','Session High/Low',
- 'High/low sesi Asia/London/New York.',
- (cs,s,x)=>{const bentuk=[];
-  const sesi=[['Asia',7,15,s.warnaBull],['London',15,21,s.warnaNetral],
-   ['New York',20,28,s.warnaBear]];
-  for(const [nama,a,b,warna] of sesi){
-   const grup=cs.map((c,i)=>({c:c,i:i})).filter(y=>{
-    if(!y.c.t)return false;const j=jamWIB(y.c.t);
-    return b<=24?(j>=a&&j<b):(j>=a||j<b-24);}).slice(-400);
-   if(grup.length>1)bentuk.push({jenis:'zona',i1:grup[0].i,
-    atas:Math.max(...grup.map(y=>y.c.h)),i2:grup[grup.length-1].i,
-    bawah:Math.min(...grup.map(y=>y.c.l)),warna:warna,
-    teks:nama+' H/L'});}
-  return {bentuk:bentuk};},{transparansi:0.05});
-daftarKom('sr-kom','Support Resistance Otomatis',
- 'Level support/resistance dari swing yang belum tertembus badan.',
- (cs,s,x)=>{const st=hitungStruktur(cs,P(s,'swing',8)),bentuk=[];
-  for(const t of st.sw.hi.slice(-6))
-   if(tembusBadan(cs,t.i+1,t.p,1)<0)bentuk.push({jenis:'garis',
-    i1:t.i,p1:t.p,i2:cs.length-1,p2:t.p,warna:s.warnaBear,
-    teks:'Resistance',putus:true});
-  for(const t of st.sw.lo.slice(-6))
-   if(tembusBadan(cs,t.i+1,t.p,-1)<0)bentuk.push({jenis:'garis',
-    i1:t.i,p1:t.p,i2:cs.length-1,p2:t.p,warna:s.warnaBull,
-    teks:'Support',putus:true});
-  return {bentuk:bentuk};});
-daftarKom('trendline-kom','Trendline Otomatis',
- 'Garis tren dari dua swing sejenis terakhir.',
- (cs,s,x)=>{const st=hitungStruktur(cs,P(s,'swing',8)),bentuk=[];
-  const garisDari=(arr,warna,teks)=>{
-   if(arr.length<2)return;const a=arr[arr.length-2],
-    b=arr[arr.length-1];
-   const miring=(b.p-a.p)/Math.max(1,b.i-a.i);
-   bentuk.push({jenis:'garis',i1:a.i,p1:a.p,i2:cs.length-1,
-    p2:b.p+miring*(cs.length-1-b.i),warna:warna,teks:teks});};
-  garisDari(st.sw.hi,s.warnaBear,'Trendline atas');
-  garisDari(st.sw.lo,s.warnaBull,'Trendline bawah');
-  return {bentuk:bentuk};});
-daftarKom('channel-kom','Channel Otomatis',
- 'Saluran regresi linear ± deviasi.',
- (cs,s,x)=>INDIKATOR_BARU.linreg(cs,
-  Object.assign({},s,{periode:100,deviasi:2}),x));
-daftarKom('harmonic-kom','Harmonic Pattern (pendekatan)',
- 'Pola harmonik XABCD pendekatan dari swing; label pendekatan, bukan kepastian.',
- (cs,s,x)=>{const st=hitungStruktur(cs,P(s,'swing',5));
-  const titik=st.sw.hi.map(t=>({i:t.i,p:t.p}))
-   .concat(st.sw.lo.map(t=>({i:t.i,p:t.p})))
-   .sort((a,b)=>a.i-b.i).slice(-5);
-  if(titik.length<5)return takTersedia('Harmonic belum tersedia: '+
-   'swing XABCD belum cukup di jendela ini.');
-  const bentuk=[],nama=['X','A','B','C','D'];
-  titik.forEach((t,i)=>{bentuk.push({jenis:'label',i:t.i,p:t.p,
-   teks:nama[i],warna:s.warnaNetral,atas:i%2===0});
-   if(i)bentuk.push({jenis:'garis',i1:titik[i-1].i,
-    p1:titik[i-1].p,i2:t.i,p2:t.p,warna:s.warnaNetral,
-    teks:i===4?'Harmonic?':''});});
-  const xa=Math.abs(titik[1].p-titik[0].p),
-   ab=Math.abs(titik[2].p-titik[1].p);
-  bentuk.push({jenis:'catatan',teks:'Harmonic pendekatan: AB/XA '+
-   (xa?(ab/xa).toFixed(2):'-')+' — bukan kepastian pola.',
-   warna:s.warnaNetral});
-  return {bentuk:bentuk};});
-daftarKom('elliott-kom','Elliott Wave (hitungan sederhana)',
- 'Hitungan gelombang sederhana dari swing; berlabel pendekatan.',
- (cs,s,x)=>{const st=hitungStruktur(cs,P(s,'swing',5));
-  const titik=st.sw.hi.map(t=>({i:t.i,p:t.p}))
-   .concat(st.sw.lo.map(t=>({i:t.i,p:t.p})))
-   .sort((a,b)=>a.i-b.i).slice(-6);
-  if(titik.length<3)return takTersedia('Elliott belum tersedia: '+
-   'swing belum cukup di jendela ini.');
-  const bentuk=titik.map((t,i)=>({jenis:'label',i:t.i,p:t.p,
-   teks:String(i+1),warna:s.warnaNetral,atas:i%2===0}));
-  bentuk.push({jenis:'catatan',teks:'Elliott hitungan sederhana '+
-   'dari swing — pendekatan, bukan kepastian gelombang.',
-   warna:s.warnaNetral});
-  return {bentuk:bentuk};});
-daftarKom('wyckoff-kom','Wyckoff (pendekatan)',
- 'Spring/upthrust dan rentang akumulasi/distribusi pendekatan.',
- (cs,s,x)=>{const bentuk=[],pakai=cs.slice(-80),
-  awal=cs.length-pakai.length;
-  const hi=Math.max(...pakai.map(c=>c.h)),
-   lo=Math.min(...pakai.map(c=>c.l));
-  bentuk.push({jenis:'zona',i1:awal,atas:hi,i2:cs.length-1,
-   bawah:lo,warna:s.warnaNetral,teks:'Rentang Wyckoff?'});
-  cs.forEach((c,i)=>{if(i<awal+5)return;
-   if(c.l<lo&&c.c>lo)bentuk.push({jenis:'label',i:i,p:c.l,
-    teks:'Spring?',warna:s.warnaBull,atas:false});
-   if(c.h>hi&&c.c<hi)bentuk.push({jenis:'label',i:i,p:c.h,
-    teks:'Upthrust?',warna:s.warnaBear,atas:true});});
-  return {bentuk:bentuk.slice(-20)};},{transparansi:0.04});
-function profilTickIndikator(){
- // Footprint/TPO/delta dari tick terkumpul server; muat async lalu
- // gambar ulang. Kurang tick = jujur belum tersedia.
- if(typeof profilTickCache!=='undefined'&&profilTickCache&&
-    profilTickCache.tingkat)return profilTickCache;
- const kini=Date.now();
- if(!profilTickIndikator.pada||kini-profilTickIndikator.pada>15000){
-  profilTickIndikator.pada=kini;
-  if(typeof muatProfilTick==='function')
-   muatProfilTick('footprint').then(ok=>{if(ok)jadwalGambar();});
- }
- return null;}
-daftarKom('orderflow-delta-kom','Order Flow Delta (tick terkumpul)',
- 'Delta tick naik-turun terkumpul server, berlabel hitungan tick bukan volume kontrak.',
- (cs,s,x)=>{const prof=profilTickIndikator();
-  if(!prof||!prof.seri_delta||!prof.seri_delta.length)
-   return takTersedia('Order flow delta belum tersedia: tick '+
-    'terkumpul server belum cukup (minimal 30 sejak terhubung).');
-  const per={};prof.seri_delta.forEach(d=>{per[d.t]=d.delta;});
-  const o=x.T.map(t=>per[t]===undefined?null:per[t]);
-  return {panel:{teks:'Delta tick terkumpul (hitungan tick)',
-   batang:o,seri:[[o,s.warnaNetral,'Delta tick']],garis:[0]},
-   catatan:'Delta dari '+prof.jumlah_tick+' tick terkumpul; '+
-    'hitungan tick, bukan volume kontrak.'};});
-daftarKom('cumulative-delta-kom','Cumulative Delta (tick terkumpul)',
- 'Delta tick kumulatif terkumpul server, berlabel hitungan tick.',
- (cs,s,x)=>{const prof=profilTickIndikator();
-  if(!prof||!prof.seri_delta||!prof.seri_delta.length)
-   return takTersedia('Cumulative delta belum tersedia: tick '+
-    'terkumpul server belum cukup (minimal 30 sejak terhubung).');
-  const per={};prof.seri_delta.forEach(d=>{per[d.t]=d.kumulatif;});
-  let terakhir=null;
-  const o=x.T.map(t=>{if(per[t]!==undefined)terakhir=per[t];
-   return terakhir;});
-  return {panel:{teks:'Cumulative delta tick',
-   seri:[[o,s.warnaBull,'Cum delta tick']],garis:[0]},
-   catatan:'Dari '+prof.jumlah_tick+' tick terkumpul; hitungan '+
-    'tick, bukan volume kontrak.'};});
-daftarKom('footprint-kom','Footprint (tick terkumpul)',
- 'Tingkat harga footprint dari tick terkumpul server.',
- (cs,s,x)=>{const prof=profilTickIndikator();
-  if(!prof||!prof.tingkat||!prof.tingkat.length)
-   return takTersedia('Footprint belum tersedia: tick terkumpul '+
-    'server belum cukup (minimal 30 sejak terhubung).');
-  const maks=Math.max(...prof.tingkat.map(t=>t.tick));
-  const bentuk=prof.tingkat.map(t=>{
-   const lebar=Math.max(2,Math.round(30*t.tick/maks));
-   return {jenis:'zona',i1:cs.length-1-lebar,atas:t.harga,
-    i2:cs.length-1,bawah:t.harga,
-    warna:t.harga===prof.poc?s.warnaNetral:s.warnaBull,
-    teks:t.harga===prof.poc?'POC tick':''};});
-  return {bentuk:bentuk,catatan:'Footprint '+prof.jumlah_tick+
-   ' tick terkumpul; hitungan tick, bukan volume kontrak.'};},
- {transparansi:0.4});
-daftarKom('tpo-kom','TPO (tick terkumpul)',
- 'Time Price Opportunity dari tick terkumpul server.',
- (cs,s,x)=>{const prof=profilTickIndikator();
-  if(!prof||!prof.tingkat||!prof.tingkat.length)
-   return takTersedia('TPO belum tersedia: tick terkumpul server '+
-    'belum cukup (minimal 30 sejak terhubung).');
-  const maks=Math.max(...prof.tingkat.map(t=>t.periode_tpo));
-  const bentuk=prof.tingkat.map(t=>{
-   const lebar=Math.max(2,Math.round(30*t.periode_tpo/maks));
-   return {jenis:'zona',i1:cs.length-1-lebar,atas:t.harga,
-    i2:cs.length-1,bawah:t.harga,
-    warna:t.harga===prof.poc?s.warnaNetral:s.warnaBear,
-    teks:t.harga===prof.poc?'POC TPO':''};});
-  return {bentuk:bentuk,catatan:'TPO periode 30 menit dari '+
-   prof.jumlah_tick+' tick terkumpul.'};},{transparansi:0.4});
-daftarKom('heatmap-likuiditas-kom','Heatmap Likuiditas (swing)',
- 'Panas likuiditas dari kepadatan swing high/low.',
- (cs,s,x)=>{const st=hitungStruktur(cs,P(s,'swing',5));
-  const titik=st.sw.hi.concat(st.sw.lo);
-  if(!titik.length)return takTersedia('Heatmap likuiditas belum '+
-   'tersedia: swing belum terbentuk.');
-  const hi=Math.max(...x.H),lo=Math.min(...x.L),bin=20;
-  const langkah=(hi-lo)/bin||1,hitung=new Array(bin).fill(0);
-  titik.forEach(t=>{const k=Math.min(bin-1,
-   Math.max(0,Math.floor((t.p-lo)/langkah)));hitung[k]++;});
-  const maks=Math.max(...hitung),bentuk=[];
-  hitung.forEach((n,k)=>{if(!n)return;
-   bentuk.push({jenis:'zona',i1:0,atas:lo+(k+1)*langkah,
-    i2:cs.length-1,bawah:lo+k*langkah,
-    warna:n===maks?s.warnaBear:s.warnaNetral,
-    teks:n===maks?'Likuiditas padat':''});});
-  return {bentuk:bentuk};},{transparansi:0.12});
-daftarKom('divergence-kom','Divergence RSI/MACD',
- 'Divergensi harga terhadap RSI dan MACD dari swing.',
- (cs,s,x)=>{const st=hitungStruktur(cs,P(s,'swing',5));
-  const r=rsiA(x.C,14);
-  const macd=peta2(emaA(x.C,12),emaA(x.C,26),(a,b)=>a-b);
-  const bentuk=[];
-  const cek=(arr,seri,nama,atas)=>{
-   for(let k=1;k<arr.length;k++){const a=arr[k-1],b=arr[k];
-    if(seri[a.i]===null||seri[b.i]===null)continue;
-    if(atas&&b.p>a.p&&seri[b.i]<seri[a.i])
-     bentuk.push({jenis:'label',i:b.i,p:b.p,
-      teks:'Div '+nama+' bear',warna:s.warnaBear,atas:true});
-    if(!atas&&b.p<a.p&&seri[b.i]>seri[a.i])
-     bentuk.push({jenis:'label',i:b.i,p:b.p,
-      teks:'Div '+nama+' bull',warna:s.warnaBull,atas:false});}};
-  cek(st.sw.hi,r,'RSI',true);cek(st.sw.lo,r,'RSI',false);
-  cek(st.sw.hi,macd,'MACD',true);cek(st.sw.lo,macd,'MACD',false);
-  if(!bentuk.length)bentuk.push({jenis:'catatan',
-   teks:'Divergence RSI/MACD: belum ada divergensi swing saat ini.',
-   warna:s.warnaNetral});
-  return {bentuk:bentuk.slice(-20),
-   panel:{teks:'RSI divergence',min:0,maks:100,garis:[30,70],
-    seri:[[r,s.warnaBull,'RSI']]}};});
-daftarKom('mtf-bias-kom','Multi Timeframe Bias',
- 'Bias dari EMA timeframe tampil digabung candle lebih besar yang sudah termuat.',
- (cs,s,x)=>{const cepat=emaA(x.C,20),lambat=emaA(x.C,50);
-  const bias=x.C.map((v,i)=>(cepat[i]===null||lambat[i]===null)?null:
-   (v>cepat[i]?1:-1)+(cepat[i]>lambat[i]?1:-1));
-  return {overlay:[[cepat,s.warnaBull,'EMA 20'],
-    [lambat,s.warnaBear,'EMA 50']],
-   panel:{teks:'Bias MTF (timeframe tampil; HTF dari candle '+
-    'termuat bila ada)',seri:[[bias,s.warnaNetral,'Bias -2..2']],
-    min:-2,maks:2,garis:[0]},
-   catatan:'Bias dihitung dari candle timeframe tampil; '+
-    'perbandingan HTF penuh butuh candle timeframe besar termuat.'};});
 daftarKom('supply-demand-kom','Supply Demand',
  'Zona supply/demand dari order block buatan sendiri.',
  (cs,s,x)=>bentukStrukturKom(cs,s,x,'supply'));
@@ -13293,7 +13015,7 @@ Object.assign(NAMA_PENGATURAN,{tfAcuan:'Timeframe acuan CRT',
  tampilSweep:'Tandai sapuan CRT'});
 // ---------- gabungan kompleks (konfirmasi antar konsep) ----------
 daftarIndBaru('konfluensi','Konfluensi SMC/ICT/MSNR/ALCHEMIST/CRT',
- 'Komunitas',
+ 'Komponen',
  'Skor konfirmasi gabungan: struktur, zona fresh, sweep, '+
  'premium/discount, EMA, RSI dihitung sendiri; panel skor '+
  '-10..10 dan catatan rincian. Analisis saja, bukan izin entry.',
@@ -15282,6 +15004,12 @@ const PENANDAAN_THE_THINK=[
  ['abbr_smt','SMT','MSNR singkatan'],['abbr_amd','AMD','MSNR singkatan'],
  ['abbr_cisd','CISD','MSNR singkatan'],['abbr_qm','QM','MSNR singkatan'],
  ['abbr_bms','BMS','MSNR singkatan'],['abbr_htf','HTF','MSNR singkatan'],
+ ['abbr_aoi','AOI','MSNR singkatan'],['abbr_snr','SNR','MSNR singkatan'],
+ ['va_vah','VAH','Value Area'],['va_poc','POC','Value Area'],
+ ['va_val','VAL','Value Area'],
+ ['map_fib_circle','Fibonacci Circle','Mapping'],
+ ['map_quarter','Quarter Area','Mapping'],
+ ['map_cycle','Cycle Area','Mapping'],
  ['abbr_ltf','LTF','MSNR singkatan'],
  // MSNR konsep
  ['kon_sweep','Sweep','MSNR konsep'],['kon_grab','Grab','MSNR konsep'],
@@ -15339,15 +15067,13 @@ function bentukTheThink(cs,s,x){
   if(!on(k)||p===null||p===undefined||!isFinite(p))return;
   ditemukan[k]=teks;
   bentuk.push({jenis:'garis',i1:Math.max(0,i),p1:p,
-   i2:akhir+24,p2:p,warna:warna,putus:true,teks:teks});
-  bentuk.push({jenis:'label',i:akhir,p:p,teks:teks,
-   warna:warna,atas:!!atas});};
+   i2:akhir+24,p2:p,warna:warna,putus:false,teks:teks});};
  const zona=(k,teks,i1,atas,i2,bawah,warna)=>{
   if(!on(k)||!isFinite(atas)||!isFinite(bawah))return;
   ditemukan[k]=teks;
   bentuk.push({jenis:'zona',i1:Math.max(0,i1),atas:atas,
    i2:Math.min(akhir+24,i2),bawah:bawah,warna:warna,
-   alpha:0.10,teks:teks});};
+   alpha:0.06,teks:teks});};
  const tanda=(k,teks,i,p,warna,atas)=>{
   if(!on(k)||!isFinite(p))return;
   ditemukan[k]=teks;
@@ -15355,6 +15081,16 @@ function bentukTheThink(cs,s,x){
    p:p,teks:teks,warna:warna,atas:!!atas});};
  const hi=st.sw.hi,lo=st.sw.lo;
  const hiAkhir=hi[hi.length-1],loAkhir=lo[lo.length-1];
+ // MAPPING fresh: level yang sudah tertembus badan candle
+ // hilang, cari swing berikutnya yang masih fresh.
+ const hiFresh=hi.slice().reverse().find(t=>
+  tembusBadan(cs,t.i+1,t.p,1)<0)||null;
+ const loFresh=lo.slice().reverse().find(t=>
+  tembusBadan(cs,t.i+1,t.p,-1)<0)||null;
+ const hiLama=hiFresh?hi.filter(t=>t.i<hiFresh.i&&
+  tembusBadan(cs,t.i+1,t.p,1)<0).slice(-1)[0]:null;
+ const loLama=loFresh?lo.filter(t=>t.i<loFresh.i&&
+  tembusBadan(cs,t.i+1,t.p,-1)<0).slice(-1)[0]:null;
  const hiBesar=swBesar.hi.slice().sort((a,b)=>b.p-a.p)[0]||
   hiAkhir||{i:0,p:Math.max(...x.H)};
  const loBesar=swBesar.lo.slice().sort((a,b)=>a.p-b.p)[0]||
@@ -15378,7 +15114,9 @@ function bentukTheThink(cs,s,x){
    if(Math.abs(arr[a].p-arr[b].p)<=atr*0.35)
     return {i:arr[a].i,p:(arr[a].p+arr[b].p)/2};
   return null;};
- const eqh=cariEq(hi),eql=cariEq(lo);
+ let eqh=cariEq(hi),eql=cariEq(lo);
+ if(eqh&&tembusBadan(cs,eqh.i+1,eqh.p,1)>=0)eqh=null;
+ if(eql&&tembusBadan(cs,eql.i+1,eql.p,-1)>=0)eql=null;
  // Sweep/grab terakhir menembus swing lalu tutup kembali.
  const cariSweep=(arr,atas)=>{
   for(let a=arr.length-1;a>=0;a--){const t=arr[a];
@@ -15454,7 +15192,7 @@ function bentukTheThink(cs,s,x){
   bawah:fvgBear.bawah}:null);
  // DBR/RBD/DBD: base kecil lalu displacement keluar.
  const polaBase=(jenis)=>{
-  for(let i=Math.max(2,akhir-120);i<akhir;i++){
+  for(let i=akhir-1;i>=Math.max(2,akhir-160);i--){
    const base=cs[i-1],keluar=cs[i];
    if(Math.abs(base.c-base.o)>atr*0.5)continue;
    const masuk=cs[i-2].c>cs[i-2].o?1:-1;
@@ -15463,37 +15201,43 @@ function bentukTheThink(cs,s,x){
    const nama=masuk<0&&keluarArah>0?'DBR':
     masuk>0&&keluarArah<0?'RBD':
     masuk<0&&keluarArah<0?'DBD':'RBR';
-   if(nama===jenis)return {i:i-1,atas:base.h,bawah:base.l};}
+   if(nama!==jenis)continue;
+   // tertembus badan ke sisi jauh: hilang, cari base baru lain
+   if(jenis==='DBR'&&tembusBadan(cs,i,base.l,-1)>=0)continue;
+   if(jenis!=='DBR'&&tembusBadan(cs,i,base.h,1)>=0)continue;
+   return {i:i-1,atas:base.h,bawah:base.l};}
   return null;};
  // --- gambar semua penandaan yang menyala ---
  const L=(k,teks,t,warna,atas)=>{if(t)garis(k,teks,t.i,t.p,warna,atas);};
  L('kl_major','Major Level',hiBesar,warnaBear,true);
  L('kl_major','Major Level',loBesar,warnaBull,false);
- L('kl_minor','Minor Level',hiAkhir,warnaBear,true);
- L('kl_minor','Minor Level',loAkhir,warnaBull,false);
+ L('kl_minor','Minor Level',hiFresh,warnaBear,true);
+ L('kl_minor','Minor Level',loFresh,warnaBull,false);
  L('kl_key','Key Level',poi?{i:poi.i,p:(poi.atas+poi.bawah)/2}:null,
   warnaNetral,tren<0);
- L('kl_high','High',hiAkhir,warnaBear,true);
- L('kl_low','Low',loAkhir,warnaBull,false);
- L('kl_old_high','Old High',hi.length>1?hi[hi.length-2]:null,warnaBear,true);
- L('kl_old_low','Old Low',lo.length>1?lo[lo.length-2]:null,warnaBull,false);
- L('kl_swing_high','Swing High',hiAkhir,warnaBear,true);
- L('kl_swing_low','Swing Low',loAkhir,warnaBull,false);
- const protectedHi=tren<0?hiAkhir:null,protectedLo=tren>0?loAkhir:null;
+ L('kl_high','High',hiFresh,warnaBear,true);
+ L('kl_low','Low',loFresh,warnaBull,false);
+ L('kl_old_high','Old High',hiLama,warnaBear,true);
+ L('kl_old_low','Old Low',loLama,warnaBull,false);
+ L('kl_swing_high','Swing High',hiFresh,warnaBear,true);
+ L('kl_swing_low','Swing Low',loFresh,warnaBull,false);
+ const protectedHi=tren<0?hiFresh:null,protectedLo=tren>0?loFresh:null;
  L('kl_protected_high','Protected High',protectedHi,warnaBear,true);
  L('kl_protected_low','Protected Low',protectedLo,warnaBull,false);
  L('kl_weak_high','Weak High',eqh,warnaBear,true);
  L('kl_weak_low','Weak Low',eql,warnaBull,false);
  L('kl_strong_high','Strong High',
-  hiAkhir&&tembusBadan(cs,hiAkhir.i+1,hiAkhir.p,-1)<0?hiAkhir:null,
+  hiFresh,
   warnaBear,true);
  L('kl_strong_low','Strong Low',
-  loAkhir&&tembusBadan(cs,loAkhir.i+1,loAkhir.p,1)<0?loAkhir:null,
+  loFresh,
   warnaBull,false);
- L('sr_support','Support',loAkhir,warnaBull,false);
- L('sr_resistance','Resistance',hiAkhir,warnaBear,true);
- const flipHi=breaks.filter(b=>b.arah>0).slice(-1)[0];
- const flipLo=breaks.filter(b=>b.arah<0).slice(-1)[0];
+ L('sr_support','Support',loFresh,warnaBull,false);
+ L('sr_resistance','Resistance',hiFresh,warnaBear,true);
+ const flipHi=breaks.filter(b=>b.arah>0&&
+  tembusBadan(cs,b.ke,b.dari.p,-1)<0).slice(-1)[0];
+ const flipLo=breaks.filter(b=>b.arah<0&&
+  tembusBadan(cs,b.ke,b.dari.p,1)<0).slice(-1)[0];
  L('sr_rbs','RBS',flipHi?{i:flipHi.ke,p:flipHi.dari.p}:null,warnaBull,false);
  L('sr_sbr','SBR',flipLo?{i:flipLo.ke,p:flipLo.dari.p}:null,warnaBear,true);
  if(supply){zona('sr_supply','Supply',supply.i,supply.atas,akhir+24,
@@ -15543,8 +15287,11 @@ function bentukTheThink(cs,s,x){
  zonaOb('abbr_ob','OB',obBull,warnaBull);
  zonaOb('abbr_ob','OB',obBear,warnaBear);
  // Breaker/mitigation: OB yang sudah tertembus badan.
- const obsTembus=cariOB(cs,breaks).filter(ob=>
-  tembusBadan(cs,ob.ke,ob.arah>0?ob.bawah:ob.atas,-ob.arah)>=0);
+ const obsTembus=cariOB(cs,breaks).filter(ob=>{
+  const tb=tembusBadan(cs,ob.ke,ob.arah>0?ob.bawah:ob.atas,-ob.arah);
+  if(tb<0)return false;
+  // BB/MB hilang bila badan menembusnya lagi ke sisi jauh
+  return tembusBadan(cs,tb+1,ob.arah>0?ob.atas:ob.bawah,ob.arah)<0;});
  const bb=obsTembus.slice(-1)[0];
  if(bb){zona('inst_bb','BB',bb.i,bb.atas,akhir+24,bb.bawah,warnaNetral);
   zona('abbr_bb','BB',bb.i,bb.atas,akhir+24,bb.bawah,warnaNetral);
@@ -15582,8 +15329,11 @@ function bentukTheThink(cs,s,x){
  zonaFvg('abbr_fvg','FVG',fvgBear,warnaBear);
  zonaFvg('kon_imbalance','Imbalance',fvgBull||fvgBear,warnaNetral);
  zonaFvg('imb_gap_zone','Gap Zone',fvgBull||fvgBear,warnaNetral);
- const fvgTembus=cariFVG(cs).filter(f=>
-  tembusBadan(cs,f.i+2,f.arah>0?f.bawah:f.atas,-f.arah)>=0).slice(-1)[0];
+ const fvgTembus=cariFVG(cs).filter(f=>{
+  const tb=tembusBadan(cs,f.i+2,f.arah>0?f.bawah:f.atas,-f.arah);
+  if(tb<0)return false;
+  return tembusBadan(cs,tb+1,f.arah>0?f.atas:f.bawah,f.arah)<0;
+ }).slice(-1)[0];
  zonaFvg('imb_ifvg','IFVG',fvgTembus,warnaNetral);
  zonaFvg('abbr_ifvg','IFVG',fvgTembus,warnaNetral);
  // Volume imbalance: celah open terhadap close sebelumnya.
@@ -15598,10 +15348,10 @@ function bentukTheThink(cs,s,x){
   zona('imb_void','Liquidity Void',disp.i,
    Math.max(cs[disp.i].o,cs[disp.i].c),akhir+24,
    Math.min(cs[disp.i].o,cs[disp.i].c),warnaNetral);}
- L('ms_swing_high','Swing High',hiAkhir,warnaBear,true);
- L('ms_swing_low','Swing Low',loAkhir,warnaBull,false);
- L('ms_strong_high','Strong High',hiAkhir,warnaBear,true);
- L('ms_strong_low','Strong Low',loAkhir,warnaBull,false);
+ L('ms_swing_high','Swing High',hiFresh,warnaBear,true);
+ L('ms_swing_low','Swing Low',loFresh,warnaBull,false);
+ L('ms_strong_high','Strong High',hiFresh,warnaBear,true);
+ L('ms_strong_low','Strong Low',loFresh,warnaBull,false);
  L('ms_protected_high','Protected High',protectedHi,warnaBear,true);
  L('ms_protected_low','Protected Low',protectedLo,warnaBull,false);
  const intHi=hi.filter(t=>t.p<hiBesar.p&&t.p>loBesar.p).slice(-1)[0];
@@ -15620,11 +15370,11 @@ function bentukTheThink(cs,s,x){
  L('liq_eql','EQL',eql,warnaBull,false);
  L('abbr_eqh','EQH',eqh,warnaBear,true);
  L('abbr_eql','EQL',eql,warnaBull,false);
- L('liq_bsl','BSL',hiAkhir,warnaBear,true);
- L('liq_ssl','SSL',loAkhir,warnaBull,false);
- L('abbr_bsl','BSL',hiAkhir,warnaBear,true);
- L('abbr_ssl','SSL',loAkhir,warnaBull,false);
- const pool=tren>=0?hiAkhir:loAkhir;
+ L('liq_bsl','BSL',hiFresh,warnaBear,true);
+ L('liq_ssl','SSL',loFresh,warnaBull,false);
+ L('abbr_bsl','BSL',hiFresh,warnaBear,true);
+ L('abbr_ssl','SSL',loFresh,warnaBull,false);
+ const pool=tren>=0?hiFresh:loFresh;
  L('liq_pool','Liquidity Pool',pool,warnaNetral,tren>=0);
  L('msnr_pool','Liquidity Pool',pool,warnaNetral,tren>=0);
  L('liq_resting','Resting Liquidity',eqh||eql,warnaNetral,!!eqh);
@@ -15702,33 +15452,52 @@ function bentukTheThink(cs,s,x){
    warnaNetral,arahEntry<0);
   zona('narr_poi','POI',poi.i,poi.atas,akhir+24,poi.bawah,warnaNetral);
   zona('abbr_poi','POI',poi.i,poi.atas,akhir+24,poi.bawah,warnaNetral);}
- if(brAkhir){
-  const namaBr=brAkhir.balik?'CHOCH':'BOS';
-  tanda('exec_bos','BOS Level',brAkhir.ke,brAkhir.dari.p,
-   brAkhir.arah>0?warnaBull:warnaBear,brAkhir.arah<0);
-  tanda('abbr_bos','BOS',brAkhir.ke,brAkhir.dari.p,
-   brAkhir.arah>0?warnaBull:warnaBear,brAkhir.arah<0);
-  if(brAkhir.balik){
-   tanda('exec_choch','CHOCH Level',brAkhir.ke,brAkhir.dari.p,
-    warnaNetral,brAkhir.arah<0);
-   tanda('abbr_choch','CHOCH',brAkhir.ke,brAkhir.dari.p,
-    warnaNetral,brAkhir.arah<0);}
-  tanda('exec_mss','MSS Level',brAkhir.ke,x.C[brAkhir.ke],
-   brAkhir.arah>0?warnaBull:warnaBear,brAkhir.arah<0);
-  tanda('abbr_mss','MSS',brAkhir.ke,x.C[brAkhir.ke],
-   brAkhir.arah>0?warnaBull:warnaBear,brAkhir.arah<0);
-  tanda('abbr_bms','BMS',brAkhir.ke,x.C[brAkhir.ke],warnaNetral,
-   brAkhir.arah<0);
-  tanda('exec_confirmation','Confirmation Level',brAkhir.ke,
-   x.C[brAkhir.ke],warnaNetral,brAkhir.arah<0);
-  tanda('exec_repricing','Repricing Level',brAkhir.ke,
-   x.C[brAkhir.ke],warnaNetral,brAkhir.arah<0);
-  tanda('kon_repricing','Repricing',brAkhir.ke,x.C[brAkhir.ke],
-   warnaNetral,brAkhir.arah<0);}
+ const brFresh=breaks.filter(b=>
+  tembusBadan(cs,b.ke,b.dari.p,-b.arah)<0).slice(-1)[0];
+ if(brFresh){
+  const brAkhir2=brFresh;
+  garis('exec_bos','BOS',brAkhir2.dari.i,brAkhir2.dari.p,
+   brAkhir2.arah>0?warnaBull:warnaBear,brAkhir2.arah<0);
+  garis('abbr_bos','BOS',brAkhir2.dari.i,brAkhir2.dari.p,
+   brAkhir2.arah>0?warnaBull:warnaBear,brAkhir2.arah<0);
+  if(brAkhir2.balik){
+   garis('exec_choch','CHOCH',brAkhir2.dari.i,brAkhir2.dari.p,
+    warnaNetral,brAkhir2.arah<0);
+   garis('abbr_choch','CHOCH',brAkhir2.dari.i,brAkhir2.dari.p,
+    warnaNetral,brAkhir2.arah<0);}
+  garis('exec_mss','MSS',brAkhir2.dari.i,x.C[brAkhir2.ke],
+   brAkhir2.arah>0?warnaBull:warnaBear,brAkhir2.arah<0);
+  garis('abbr_mss','MSS',brAkhir2.dari.i,x.C[brAkhir2.ke],
+   brAkhir2.arah>0?warnaBull:warnaBear,brAkhir2.arah<0);
+  garis('abbr_bms','BMS',brAkhir2.dari.i,x.C[brAkhir2.ke],
+   warnaNetral,brAkhir2.arah<0);
+  tanda('exec_bos','BOS Level',brAkhir2.ke,brAkhir2.dari.p,
+   brAkhir2.arah>0?warnaBull:warnaBear,brAkhir2.arah<0);
+  tanda('abbr_bos','BOS',brAkhir2.ke,brAkhir2.dari.p,
+   brAkhir2.arah>0?warnaBull:warnaBear,brAkhir2.arah<0);
+  if(brAkhir2.balik){
+   tanda('exec_choch','CHOCH Level',brAkhir2.ke,brAkhir2.dari.p,
+    warnaNetral,brAkhir2.arah<0);
+   tanda('abbr_choch','CHOCH',brAkhir2.ke,brAkhir2.dari.p,
+    warnaNetral,brAkhir2.arah<0);}
+  tanda('exec_mss','MSS Level',brAkhir2.ke,x.C[brAkhir2.ke],
+   brAkhir2.arah>0?warnaBull:warnaBear,brAkhir2.arah<0);
+  tanda('abbr_mss','MSS',brAkhir2.ke,x.C[brAkhir2.ke],
+   brAkhir2.arah>0?warnaBull:warnaBear,brAkhir2.arah<0);
+  tanda('abbr_bms','BMS',brAkhir2.ke,x.C[brAkhir2.ke],warnaNetral,
+   brAkhir2.arah<0);
+  tanda('exec_confirmation','Confirmation Level',brAkhir2.ke,
+   x.C[brAkhir2.ke],warnaNetral,brAkhir2.arah<0);
+  tanda('exec_repricing','Repricing Level',brAkhir2.ke,
+   x.C[brAkhir2.ke],warnaNetral,brAkhir2.arah<0);
+  tanda('kon_repricing','Repricing',brAkhir2.ke,x.C[brAkhir2.ke],
+   warnaNetral,brAkhir2.arah<0);}
  // CISD: tutup menembus open candle berlawanan sebelumnya.
  for(let i=akhir;i>Math.max(0,akhir-80);i--){
   const c=cs[i],p=cs[i-1];
   if((c.c>p.o&&p.c<p.o)||(c.c<p.o&&p.c>p.o)){
+   garis('exec_cisd','CISD',i-1,p.o,warnaNetral,c.c<c.o);
+   garis('abbr_cisd','CISD',i-1,p.o,warnaNetral,c.c<c.o);
    tanda('exec_cisd','CISD Level',i,c.c,warnaNetral,c.c<c.o);
    tanda('abbr_cisd','CISD',i,c.c,warnaNetral,c.c<c.o);break;}}
  // Fase narasi dari rentang sesi dan tren.
@@ -15752,9 +15521,16 @@ function bentukTheThink(cs,s,x){
  if(brAkhir)tanda('narr_delivery_shift','Delivery Shift Zone',
   brAkhir.ke,x.C[brAkhir.ke],warnaNetral,brAkhir.arah<0);
  // Singkatan lain.
- const oclCandle=disp?cs[disp.i]:cAkhir;
- garis('abbr_ocl','OCL',disp?disp.i:akhir,oclCandle.o,warnaNetral,false);
- garis('abbr_ocl','OCL',disp?disp.i:akhir,oclCandle.c,warnaNetral,true);
+ let oclI=-1;
+ for(let i=akhir;i>Math.max(0,akhir-160);i--){
+  const c=cs[i];
+  if(Math.abs(c.c-c.o)<=atr*0.45)continue;
+  const jauh=c.c>c.o?Math.min(c.o,c.c):Math.max(c.o,c.c);
+  if(tembusBadan(cs,i+1,jauh,c.c>c.o?-1:1)>=0)continue;
+  oclI=i;break;}
+ if(oclI>=0){const oclCandle=cs[oclI];
+  garis('abbr_ocl','OCL',oclI,oclCandle.o,warnaNetral,false);
+  garis('abbr_ocl','OCL',oclI,oclCandle.c,warnaNetral,true);}
  L('abbr_rbs','RBS',flipHi?{i:flipHi.ke,p:flipHi.dari.p}:null,warnaBull,false);
  L('abbr_sbr','SBR',flipLo?{i:flipLo.ke,p:flipLo.dari.p}:null,warnaBear,true);
  for(const nama of ['DBR','RBD','DBD']){
@@ -15765,8 +15541,31 @@ function bentukTheThink(cs,s,x){
   poi.bawah,warnaNetral);
  // SMT butuh simbol pembanding: jujur, tidak digambar palsu.
  if(on('abbr_smt'))belum.push('SMT (perlu simbol pembanding)');
- const qm=breaks.filter(b=>b.balik).slice(-1)[0];
- if(qm)tanda('abbr_qm','QM',qm.ke,qm.dari.p,warnaNetral,qm.arah<0);
+ // QM Quasimodo: bahu kiri, lembah/puncak, bahu kanan gagal
+ // menembus bahu kiri, lalu badan menembus neckline. Hilang
+ // bila badan menembus bahu kanan, cari pola berikutnya.
+ let qm=null;
+ const ayun=hi.map(t=>({i:t.i,p:t.p,jenis:'hi'}))
+  .concat(lo.map(t=>({i:t.i,p:t.p,jenis:'lo'})))
+  .sort((a,b)=>a.i-b.i);
+ for(let a=ayun.length-3;a>=0&&!qm;a--){
+  const A=ayun[a],B=ayun[a+1],C=ayun[a+2];
+  if(A.jenis==='hi'&&B.jenis==='lo'&&C.jenis==='hi'&&C.p<A.p&&
+     tembusBadan(cs,C.i+1,B.p,-1)>=0&&
+     tembusBadan(cs,C.i+1,C.p,1)<0)
+   qm={dari:C,ke:tembusBadan(cs,C.i+1,B.p,-1),arah:-1};
+  if(A.jenis==='lo'&&B.jenis==='hi'&&C.jenis==='lo'&&C.p>A.p&&
+     tembusBadan(cs,C.i+1,B.p,1)>=0&&
+     tembusBadan(cs,C.i+1,C.p,-1)<0)
+   qm={dari:C,ke:tembusBadan(cs,C.i+1,B.p,1),arah:1};}
+ if(!qm){const bq=breaks.filter(b=>b.balik&&
+   tembusBadan(cs,b.ke,b.dari.p,-b.arah)<0).slice(-1)[0];
+  if(bq)qm=bq;}
+ if(qm){garis('abbr_qm','QM',qm.dari.i,qm.dari.p,warnaNetral,
+   qm.arah<0);
+  zona('abbr_qm','QM',qm.dari.i,qm.dari.p+atr*0.15,akhir+24,
+   qm.dari.p-atr*0.15,warnaNetral);
+  tanda('abbr_qm','QM',qm.ke,qm.dari.p,warnaNetral,qm.arah<0);}
  tanda('abbr_htf','HTF '+(arahBias>0?'naik':arahBias<0?'turun':'datar'),
   Math.max(0,akhir-30),harga,warnaNetral,arahBias<0);
  tanda('abbr_ltf','LTF '+(tren>0?'naik':tren<0?'turun':'datar'),
@@ -15789,7 +15588,7 @@ function bentukTheThink(cs,s,x){
     warnaNetral,sweep.ekstrem>harga);}
  if(disp)tanda('kon_expansion','Expansion',disp.i,cs[disp.i].c,
   disp.arah>0?warnaBull:warnaBear,disp.arah<0);
- const retrace=tren>0?loAkhir:hiAkhir;
+ const retrace=tren>0?loFresh:hiFresh;
  L('kon_retracement','Retracement',retrace,warnaNetral,tren<0);
  if(brAkhir&&!brAkhir.balik)tanda('kon_continuation','Continuation',
   brAkhir.ke,x.C[brAkhir.ke],warnaNetral,brAkhir.arah<0);
@@ -15816,37 +15615,73 @@ function bentukTheThink(cs,s,x){
   x.C[brAkhir.ke],warnaNetral,brAkhir.arah<0);
  L('kon_weak_high','Weak High',eqh,warnaBear,true);
  L('kon_weak_low','Weak Low',eql,warnaBull,false);
- L('kon_strong_high','Strong High',hiAkhir,warnaBear,true);
- L('kon_strong_low','Strong Low',loAkhir,warnaBull,false);
+ L('kon_strong_high','Strong High',hiFresh,warnaBear,true);
+ L('kon_strong_low','Strong Low',loFresh,warnaBull,false);
+ // AOI: area lebih lebar mengelilingi POI fresh.
+ if(poi)zona('abbr_aoi','AOI',poi.i,poi.atas+atr*0.8,akhir+24,
+  poi.bawah-atr*0.8,warnaNetral);
+ // SNR: garis swing fresh terdekat atas/bawah.
+ L('abbr_snr','SNR',hiFresh,warnaBear,true);
+ L('abbr_snr','SNR',loFresh,warnaBull,false);
+ // VA dari profil volume candle tampil: VAH/POC/VAL garis sendiri.
+ (()=>{const pakai=cs.slice(-120),awal=cs.length-pakai.length;
+  const hiV=Math.max(...pakai.map(c=>c.h)),
+   loV=Math.min(...pakai.map(c=>c.l)),bin=24;
+  const langkah=(hiV-loV)/bin||1,vol=new Array(bin).fill(0);
+  pakai.forEach(c=>{const k=Math.min(bin-1,Math.max(0,
+   Math.floor(((c.h+c.l+c.c)/3-loV)/langkah)));
+   vol[k]+=(c.v||1);});
+  const total=vol.reduce((a,b)=>a+b,0);
+  const urut=vol.map((v,k)=>({v:v,k:k})).sort((a,b)=>b.v-a.v);
+  let kumpul=0;const va=new Set();
+  for(const u of urut){va.add(u.k);kumpul+=u.v;
+   if(kumpul>=total*0.7)break;}
+  const poc=loV+(urut[0].k+0.5)*langkah;
+  const vah=loV+(Math.max(...va)+1)*langkah;
+  const val=loV+Math.min(...va)*langkah;
+  garis('va_vah','VAH',awal,vah,warnaNetral,true);
+  garis('va_poc','POC',awal,poc,warnaNetral,false);
+  garis('va_val','VAL',awal,val,warnaNetral,false);})();
+ // MAPPING: lingkaran Fibonacci + quarter + cycle area.
+ if(on('map_fib_circle')){
+  ditemukan['map_fib_circle']='Fibonacci Circle';
+  const i1=Math.min(hiBesar.i,loBesar.i);
+  bentuk.push({jenis:'lingkaran',i1:i1,i2:akhir+24,
+   atas:hiBesar.p,bawah:loBesar.p,warna:warnaNetral,
+   teks:'Fibonacci Circle'});
+  bentuk.push({jenis:'lingkaran',i1:i1,i2:akhir+24,
+   atas:mid+(hiBesar.p-mid)*0.618,
+   bawah:mid-(mid-loBesar.p)*0.618,warna:warnaBear,
+   teks:'Fib Circle 61,8%'});}
+ if(on('map_quarter')){
+  ditemukan['map_quarter']='Quarter Area';
+  const i1=Math.min(hiBesar.i,loBesar.i);
+  for(let q=1;q<4;q++){
+   const iq=Math.round(i1+(akhir-i1)*q/4);
+   bentuk.push({jenis:'garis',i1:iq,p1:hiBesar.p,i2:iq,
+    p2:loBesar.p,warna:warnaNetral,putus:true,
+    teks:'Q'+q+' Quarter'});}
+  garis('map_quarter','Quarter 75%',i1,
+   loBesar.p+rentang*0.75,warnaNetral,true);
+  garis('map_quarter','Quarter 25%',i1,
+   loBesar.p+rentang*0.25,warnaNetral,false);}
+ if(poi)zona('map_cycle',
+  (tren>=0?'Cycle Buy Area':'Cycle Sell Area'),
+  Math.max(0,akhir-40),
+  tren>=0?poi.atas:poi.atas,akhir+24,
+  tren>=0?poi.bawah:poi.bawah,
+  tren>=0?warnaBull:warnaBear);
  const aktif=PENANDAAN_THE_THINK.filter(p=>on(p[0]));
  const tampil=aktif.filter(p=>ditemukan[p[0]]);
  const tidakTampil=aktif.filter(p=>!ditemukan[p[0]])
   .map(p=>p[1]);
- const perGrup={};
- for(const p of tampil){perGrup[p[2]]=perGrup[p[2]]||[];
-  if(!perGrup[p[2]].includes(p[1]))perGrup[p[2]].push(p[1]);}
- const rincian=['The-Think · '+tampil.length+' dari '+
-   aktif.length+' penandaan menyala tampil · harga di '+
-   Math.round(posisi*100)+'% dealing range ('+
-   (posisi<0.5?'discount':'premium')+') · tren '+
-   (tren>0?'naik':tren<0?'turun':'belum jelas')+
-   ' · HTF '+(arahBias>0?'naik':arahBias<0?'turun':'datar')+
-   (killzone?' · killzone aktif':'')];
- for(const g of Object.keys(perGrup))
-  rincian.push(g+': '+perGrup[g].join(', '));
- if(tidakTampil.length)rincian.push('Belum terbentuk di '+
-  'candle ini: '+[...new Set(tidakTampil.concat(belum))]
-  .join(', '));
- rincian.push('Analisis saja, bukan perintah entry.');
- return {bentuk:bentuk,rincian:rincian,
-  catatan:'The-Think: '+tampil.length+'/'+aktif.length+
-   ' penandaan tampil ('+Object.keys(perGrup).join(', ')+
-   '); yang belum terbentuk disebut jujur di rincian. '+
-   'Analisis saja, bukan perintah entry.'};
+ // MAPPING: tanpa panel daftar; garis/zona berlabel kecil saja.
+ return {bentuk:bentuk};
 }
-const defTheThink={swing:8,transparansi:0.08,maksLabel:80,
+const defTheThink={swing:8,transparansi:0.06,maksLabel:80,
+ detailLabel:0,konfirmasiGabungan:0,
  warnaBull:'#26a69a',warnaBear:'#ef5350',
- warnaNetral:'#f7b731',tebal:1.6,label:11};
+ warnaNetral:'#f7b731',tebal:1.2,label:9};
 for(const p of PENANDAAN_THE_THINK)defTheThink['tt_'+p[0]]=1;
 daftarIndBaru('the-think','The-Think','The-Think',
  'Indikator penandaan lengkap THETHINK: Key Levels, '+
@@ -15857,19 +15692,22 @@ daftarIndBaru('the-think','The-Think','The-Think',
  'OCL RBS DBR RBD DBD SBR IDM BOS CHOCH MSS EQH EQL SSL '+
  'BSL OB BB MB IFVG FVG POI PD Array SMT AMD CISD QM BMS '+
  'HTF LTF, dan konsep Sweep sampai Weak/Strong High Low. '+
- 'Tiap penandaan centangan sendiri di pengaturan '+
- '(1 tampil, 0 mati), label isinya saja. Dihitung sendiri '+
- 'dari candle. Analisis saja, bukan perintah entry.',
+ 'Gaya MAPPING: garis/zona tiap komponen di harga yang '+
+ 'benar, label kurung kecil di garisnya, lingkaran '+
+ 'Fibonacci/quarter/cycle area, tanpa panel daftar. '+
+ 'Yang tertembus badan candle hilang, cari yang baru. '+
+ 'Tiap penandaan centangan sendiri (1 tampil, 0 mati). '+
+ 'Analisis saja, bukan perintah entry.',
  defTheThink,(cs,s,x)=>bentukTheThink(cs,s,x));
 for(const p of PENANDAAN_THE_THINK)
  NAMA_PENGATURAN['tt_'+p[0]]='The-Think · '+p[2]+' · '+p[1];
 if(typeof KATEGORI_INDIKATOR!=='undefined'&&
    !KATEGORI_INDIKATOR.includes('The-Think'))
  KATEGORI_INDIKATOR.splice(2,0,'The-Think');
-// Kategori komunitas masuk rel menu indikator.
+// Kategori Komponen masuk rel menu indikator (komunitas dihapus).
 if(typeof KATEGORI_INDIKATOR!=='undefined'&&
-   !KATEGORI_INDIKATOR.includes('Komunitas'))
- KATEGORI_INDIKATOR.splice(2,0,'Komunitas');
+   !KATEGORI_INDIKATOR.includes('Komponen'))
+ KATEGORI_INDIKATOR.splice(2,0,'Komponen');
 Object.assign(NAMA_PENGATURAN,{swing:'Panjang swing'});
 // Parameter kompleks universal: semua indikator dapat label
 // informatif (harga + jarak %), ikut skor konfirmasi gabungan,
