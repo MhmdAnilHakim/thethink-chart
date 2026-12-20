@@ -4572,15 +4572,16 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
   }
   const labelAntri=[];
   const skalaTerpasangY=[];
-  // MAPPING 2026-12-20 12:08 WIB: label menumpuk di satu level
-  // jauh dari harga. Hanya garis/zona/label dekat harga kini
-  // (maks 6xATR atau 0,25% harga) yang digambar; label tetap
-  // di garis/zonanya, anti-tumpuk geser vertikal di bawah.
+  // MAPPING 2026-12-20 12:16 WIB: label menyebar bertumpuk
+  // vertikal jauh dari garisnya. Hanya garis/zona/label dekat
+  // harga kini (maks 3,5xATR atau 0,15% harga); label menempel
+  // persis di garis/zonanya tanpa digeser, bertabrakan digabung
+  // atau yang kurang penting disembunyikan.
   // Skala Entry/SL/TP dan penanda sweep tidak disaring.
   const hargaKiniMap=candles.length?candles[candles.length-1].c:0;
   const atrMap=candles.length?candles.slice(-14)
     .reduce((a,c)=>a+(c.h-c.l),0)/Math.min(14,candles.length):0;
-  const jarakMaksMap=Math.max(atrMap*6,Math.abs(hargaKiniMap)*0.0025);
+  const jarakMaksMap=Math.max(atrMap*3.5,Math.abs(hargaKiniMap)*0.0015);
   const dekatHarga=(atas,bawah)=>{
     if(!hargaKiniMap||!isFinite(atas))return true;
     const b=isFinite(bawah)?bawah:atas;
@@ -4823,47 +4824,57 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
     }
   }
   if(fase==='label'&&labelAntri.length){
-    // Anti-tumpuk: urut prioritas, coba geser vertikal, yang kalah
-    // prioritas disembunyikan. Area legenda atas dicadangkan.
+    // Label menempel persis di garis/zonanya, tidak digeser.
+    // Urut prioritas: bertabrakan di level sama digabung jadi
+    // satu label, bertabrakan beda level yang kurang penting
+    // disembunyikan. Area legenda atas dicadangkan.
     labelAntri.sort((a,b)=>b.prio-a.prio);
     const terpasang=[{x:0,y:0,w:Math.min(plotW*0.78,380),h:plotW<430?150:62},
-      // Cadangan area tombol Analisis kiri bawah + kontrol zoom
-      // tengah bawah + panel catatan/rincian di atasnya.
       {x:0,y:plotH-96,w:Math.min(plotW,352),h:96}];
+    const finalLabel=[];
     const perTeks={};
     for(const L of labelAntri){
       const kunciTeks=L.teks.replace(/[0-9][0-9.,%]*/g,'#');
       perTeks[kunciTeks]=(perTeks[kunciTeks]||0)+1;
       if(perTeks[kunciTeks]>4)continue;
       ctx.font='bold '+L.ukuran+'px sans-serif';
-      const lebar=ctx.measureText(L.teks).width+8;
       const tinggi=L.ukuran+6;
-      const x=Math.max(2,Math.min(L.x,plotW-lebar-2));
-      let dipilih=null;
-      for(const geserY of [0,-15,15,-30,30,-45,45,-60,60,-78,78]){
-       for(const geserX of [0,-46,46,-92,92]){
-        const y=L.y+geserY;
-        const xx=Math.max(2,Math.min(x+geserX,plotW-lebar-2));
-        if(y-tinggi<1||y>plotH-2)continue;
-        const kotak={x:xx,y:y-tinggi+3,w:lebar,h:tinggi};
-        const tabrakan=terpasang.some(t=>
-          kotak.x<t.x+t.w+2&&kotak.x+kotak.w>t.x-2&&
-          kotak.y<t.y+t.h+2&&kotak.y+kotak.h>t.y-2);
-        if(!tabrakan){dipilih={y:y,x:xx,kotak:kotak};break;}
-       }
-       if(dipilih)break;
+      const x=Math.max(2,Math.min(L.x,plotW-40));
+      if(L.y-tinggi<1||L.y>plotH-2)continue;
+      const lebar0=ctx.measureText(L.teks).width+8;
+      const kotak={x:x,y:L.y-tinggi+3,w:lebar0,h:tinggi};
+      const tabrak=finalLabel.findIndex(f=>
+        kotak.x<f.kotak.x+f.kotak.w+2&&kotak.x+kotak.w>f.kotak.x-2&&
+        kotak.y<f.kotak.y+f.kotak.h+2&&kotak.y+kotak.h>f.kotak.y-2);
+      if(tabrak>=0){
+        const f=finalLabel[tabrak];
+        // Level sama (y berdekatan): gabung teksnya di tempat.
+        if(Math.abs(f.y-L.y)<=8){
+          const inti=L.teks.replace(/^\[ | \]$/g,'');
+          if(!f.teks.includes(inti)&&f.teks.length+inti.length<54){
+            f.teks=f.teks.replace(/ \]$/,' / '+inti+' ]');
+            ctx.font='bold '+f.ukuran+'px sans-serif';
+            f.kotak.w=ctx.measureText(f.teks).width+8;
+          }
+        }
+        continue;
       }
-      if(!dipilih)continue;
-      terpasang.push(dipilih.kotak);
+      if(terpasang.some(t=>kotak.x<t.x+t.w+2&&
+          kotak.x+kotak.w>t.x-2&&kotak.y<t.y+t.h+2&&
+          kotak.y+kotak.h>t.y-2))continue;
+      finalLabel.push({teks:L.teks,x:x,y:L.y,warna:L.warna,
+        ukuran:L.ukuran,kotak:kotak});
+    }
+    for(const f of finalLabel){
+      ctx.font='bold '+f.ukuran+'px sans-serif';
       ctx.fillStyle='rgba(19,23,34,.74)';
       ctx.beginPath();
-      if(ctx.roundRect)ctx.roundRect(dipilih.kotak.x,dipilih.kotak.y,
-        lebar,tinggi,3);
-      else ctx.rect(dipilih.kotak.x,dipilih.kotak.y,lebar,tinggi);
+      if(ctx.roundRect)ctx.roundRect(f.kotak.x,f.kotak.y,
+        f.kotak.w,f.kotak.h,3);
+      else ctx.rect(f.kotak.x,f.kotak.y,f.kotak.w,f.kotak.h);
       ctx.fill();
-      ctx.fillStyle=L.warna;
-      ctx.fillText(L.teks,(dipilih.x===undefined?x:dipilih.x)+4,
-        dipilih.y);
+      ctx.fillStyle=f.warna;
+      ctx.fillText(f.teks,f.x+4,f.y);
     }
   }
   ctx.lineWidth=1;ctx.setLineDash([]);
