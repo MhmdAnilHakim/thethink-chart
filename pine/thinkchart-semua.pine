@@ -1,5 +1,5 @@
 //@version=5
-indicator("THETHINK CHART - Semua + Setup Gambar", overlay=true, max_boxes_count=100, max_lines_count=100, max_labels_count=100)
+indicator("THETHINK CHART - Semua + Setup Gambar", overlay=true, max_boxes_count=500, max_lines_count=500, max_labels_count=500)
 // Indikator khas THETHINK CHART saja: Setup Gambar, POI, AOI, QM, OCL, OB,
 // FVG, VA, SNR, SMC/ICT/MSNR, CRT, Narrative, Konfluensi dan komponennya.
 // Indikator bawaan TradingView dan sejenisnya tidak dimasukkan.
@@ -102,29 +102,57 @@ var int lastSHBar = na
 var int lastSLBar = na
 var float prevSH = na
 var float prevSL = na
+var float lastSHBodyTop = na
+var float lastSHBodyBot = na
+var float lastSLBodyTop = na
+var float lastSLBodyBot = na
 if not na(ph)
     prevSH := lastSH
     lastSH := high[swingLen]
     lastSHBar := bar_index - swingLen
+    lastSHBodyTop := math.max(open[swingLen], close[swingLen])
+    lastSHBodyBot := math.min(open[swingLen], close[swingLen])
 if not na(pl)
     prevSL := lastSL
     lastSL := low[swingLen]
     lastSLBar := bar_index - swingLen
+    lastSLBodyTop := math.max(open[swingLen], close[swingLen])
+    lastSLBodyBot := math.min(open[swingLen], close[swingLen])
 
 // ===== Pembantu gambar =====
-f_zona(on, teks, col, lebarAtr) =>
-    if dalamJendela and on and not na(ph)
-        box.new(lastSHBar, lastSH + atr * lebarAtr, bar_index + 20, lastSH - atr * lebarAtr, border_color=color.new(col, 30), bgcolor=color.new(col, 88))
-        label.new(lastSHBar, lastSH + atr * (lebarAtr + 0.1), teks, style=label.style_label_down, color=color.new(col, 20), textcolor=color.white, size=size.small)
-    if dalamJendela and on and not na(pl)
-        box.new(lastSLBar, lastSL + atr * lebarAtr, bar_index + 20, lastSL - atr * lebarAtr, border_color=color.new(col, 30), bgcolor=color.new(col, 88))
-        label.new(lastSLBar, lastSL - atr * (lebarAtr + 0.1), teks, style=label.style_label_up, color=color.new(col, 20), textcolor=color.white, size=size.small)
+// Zona hanya digambar sekali di candle terakhir, menempel pada badan candle
+// swing asal (bukan semua swing lama di jendela). Zona yang sudah tertembus
+// badan candle sesudah swing, atau terlalu jauh dari harga kini, tidak
+// digambar supaya tidak melayang jauh dari harga.
+f_zona(on, teks, col, lebarAtr, geser) =>
+    if barstate.islast and on
+        jarakMaks = math.max(atr * 14, close * 0.025)
+        if not na(lastSH) and lastSH - close <= jarakMaks and lastSH >= close - atr
+            tembusAtas = false
+            for i = 0 to math.min(bar_index - lastSHBar - 1, jendela)
+                if close[i] > lastSHBodyTop
+                    tembusAtas := true
+            if not tembusAtas
+                atas = math.max(lastSH, lastSHBodyTop + atr * lebarAtr * 0.25)
+                bawah = math.min(lastSHBodyBot, lastSH - atr * lebarAtr * 0.25)
+                box.new(lastSHBar, atas, bar_index + zonaKanan, bawah, border_color=color.new(col, 30), bgcolor=color.new(col, 88))
+                label.new(bar_index + zonaKanan - (geser % 6) * 4, atas + atr * 0.12 * (1 + math.floor(geser / 6) % 4), teks, style=label.style_label_down, color=color.new(col, 20), textcolor=color.white, size=size.small)
+        if not na(lastSL) and close - lastSL <= jarakMaks and lastSL <= close + atr
+            tembusBawah = false
+            for i = 0 to math.min(bar_index - lastSLBar - 1, jendela)
+                if close[i] < lastSLBodyBot
+                    tembusBawah := true
+            if not tembusBawah
+                atasB = math.max(lastSLBodyTop, lastSL + atr * lebarAtr * 0.25)
+                bawahB = math.min(lastSL, lastSLBodyBot - atr * lebarAtr * 0.25)
+                box.new(lastSLBar, atasB, bar_index + zonaKanan, bawahB, border_color=color.new(col, 30), bgcolor=color.new(col, 88))
+                label.new(bar_index + zonaKanan - (geser % 6) * 4, bawahB - atr * 0.12 * (1 + math.floor(geser / 6) % 4), teks, style=label.style_label_up, color=color.new(col, 20), textcolor=color.white, size=size.small)
 f_level(on, teks, harga, col) =>
     if barstate.islast and on and not na(harga)
         line.new(bar_index - 50, harga, bar_index + 24, harga, color=color.new(col, 20), style=line.style_dashed)
         label.new(bar_index + 24, harga, teks + " " + str.tostring(harga, format.mintick), style=label.style_label_left, color=color.new(col, 10), textcolor=color.white, size=size.small)
 f_tanda(on, teks, syarat, atas, col) =>
-    if dalamJendela and on and syarat
+    if dalamJendela and bar_index > last_bar_index - 100 and on and syarat
         label.new(bar_index, atas ? high : low, teks, style=atas ? label.style_label_down : label.style_label_up, color=color.new(col, 10), textcolor=color.white, size=size.small)
 
 // ===== Data timeframe lain, hanya bila indikatornya menyala =====
@@ -159,66 +187,66 @@ confirmBuy = sweptBuy and (close > open and close - open > atr * 0.4 or close > 
 
 // ===== Zona/komponen: box+label isi di swing, hanya jendela terakhir =====
 if dalamJendela
-    f_zona(on_smc, "BOS/OB/FVG", color.teal, 0.3)
-    f_zona(on_ict, "Sweep/CISD/OB", color.blue, 0.3)
-    f_zona(on_msnr, "SNR/BSL/SSL", color.lime, 0.3)
-    f_zona(on_setup_qm_snr, "QM/SNR", color.green, 0.3)
-    f_zona(on_blok, "Breaker/Mitigation", color.teal, 0.35)
-    f_zona(on_poi, "POI", color.red, 0.15)
-    f_zona(on_aoi, "AOI", color.orange, 0.6)
-    f_zona(on_kom_smc, "SMC OB/FVG", color.teal, 0.3)
-    f_zona(on_kom_ob, "OB", color.teal, 0.35)
-    f_zona(on_kom_likuiditas, "BSL/SSL", color.orange, 0.1)
-    f_zona(on_kom_smc_volume, "SMC+Vol", color.teal, 0.3)
-    f_zona(on_smart_money_kom, "OB/FVG", color.teal, 0.3)
-    f_zona(on_ict_kom, "Sweep/FVG", color.blue, 0.3)
-    f_zona(on_msnr_kom, "SNR", color.lime, 0.3)
-    f_zona(on_market_structure_kom, "BOS/CHoCH", color.gray, 0.1)
-    f_zona(on_fvg_kom, "FVG", color.teal, 0.2)
-    f_zona(on_liquidity_sweep_kom, "Sweep", color.orange, 0.1)
-    f_zona(on_breaker_kom, "Breaker", color.purple, 0.35)
-    f_zona(on_mitigation_kom, "Mitigation", color.purple, 0.35)
-    f_zona(on_premium_discount_kom, "Premium/Discount", color.gray, 0.5)
-    f_zona(on_sr_kom, "SR", color.yellow, 0.2)
-    f_zona(on_supply_demand_kom, "Supply/Demand", color.red, 0.5)
-    f_zona(on_qm_kom, "QM", color.purple, 0.15)
-    f_zona(on_va_kom, "VA", color.orange, 0.4)
-    f_zona(on_ocl_kom, "OCL", color.blue, 0.05)
-    f_zona(on_oc_kom, "OC", color.blue, 0.25)
-    f_zona(on_classic_a_kom, "Classic A", color.red, 0.2)
-    f_zona(on_classic_v_kom, "Classic V", color.teal, 0.2)
-    f_zona(on_rbs_kom, "RBS", color.teal, 0.2)
-    f_zona(on_sbr_kom, "SBR", color.red, 0.2)
-    f_zona(on_snr_kom, "SNR", color.yellow, 0.2)
-    f_zona(on_bpr_kom, "BPR", color.fuchsia, 0.25)
-    f_zona(on_bisi_kom, "BISI", color.teal, 0.2)
-    f_zona(on_sibi_kom, "SIBI", color.red, 0.2)
-    f_zona(on_gap_snr_kom, "Gap SNR", color.yellow, 0.2)
-    f_zona(on_doji_snr_kom, "Doji SNR", color.gray, 0.15)
-    f_zona(on_mss_kom, "MSS", color.blue, 0.1)
-    f_zona(on_displacement_kom, "Displacement", color.orange, 0.3)
-    f_zona(on_eq_kom, "EQH/EQL", color.fuchsia, 0.08)
-    f_zona(on_inducement_kom, "IDM", color.orange, 0.1)
-    f_zona(on_protected_kom, "Protected", color.lime, 0.1)
-    f_zona(on_bsl_ssl_kom, "BSL/SSL", color.orange, 0.08)
-    f_zona(on_rejection_kom, "Rejection", color.purple, 0.3)
-    f_zona(on_propulsion_kom, "Propulsion", color.teal, 0.3)
-    f_zona(on_ifvg_kom, "IFVG", color.red, 0.2)
-    f_zona(on_liquidity_void_kom, "Liquidity Void", color.gray, 0.4)
-    f_zona(on_ote_kom, "OTE 62-79%", color.yellow, 0.4)
-    f_zona(on_cisd_kom, "CISD", color.blue, 0.05)
-    f_zona(on_heatmap_likuiditas_kom, "Heatmap Likuiditas", color.orange, 0.5)
-    f_zona(on_volume_profile_kom, "VA POC approx", color.orange, 0.4)
-    f_zona(on_footprint_kom, "Footprint approx vol", color.gray, 0.3)
-    f_zona(on_tpo_kom, "TPO approx", color.gray, 0.4)
-    f_zona(on_orderflow_delta_kom, "Delta approx vol", color.blue, 0.2)
-    f_zona(on_cumulative_delta_kom, "Cum Delta approx", color.blue, 0.2)
-    f_zona(on_harmonic_kom, "Harmonic approx", color.purple, 0.2)
-    f_zona(on_elliott_kom, "Elliott approx", color.yellow, 0.1)
-    f_zona(on_wyckoff_kom, "Wyckoff approx", color.gray, 0.3)
-    f_zona(on_channel_kom, "Channel", color.gray, 0.6)
-    f_zona(on_trendline_kom, "Trendline", color.yellow, 0.05)
-    f_zona(on_mtf_bias_kom, "Bias HTF", color.blue, 0.1)
+    f_zona(on_smc, "BOS/OB/FVG", color.teal, 0.3, 1)
+    f_zona(on_ict, "Sweep/CISD/OB", color.blue, 0.3, 2)
+    f_zona(on_msnr, "SNR/BSL/SSL", color.lime, 0.3, 3)
+    f_zona(on_setup_qm_snr, "QM/SNR", color.green, 0.3, 4)
+    f_zona(on_blok, "Breaker/Mitigation", color.teal, 0.35, 5)
+    f_zona(on_poi, "POI", color.red, 0.15, 6)
+    f_zona(on_aoi, "AOI", color.orange, 0.6, 7)
+    f_zona(on_kom_smc, "SMC OB/FVG", color.teal, 0.3, 8)
+    f_zona(on_kom_ob, "OB", color.teal, 0.35, 9)
+    f_zona(on_kom_likuiditas, "BSL/SSL", color.orange, 0.1, 10)
+    f_zona(on_kom_smc_volume, "SMC+Vol", color.teal, 0.3, 11)
+    f_zona(on_smart_money_kom, "OB/FVG", color.teal, 0.3, 12)
+    f_zona(on_ict_kom, "Sweep/FVG", color.blue, 0.3, 13)
+    f_zona(on_msnr_kom, "SNR", color.lime, 0.3, 14)
+    f_zona(on_market_structure_kom, "BOS/CHoCH", color.gray, 0.1, 15)
+    f_zona(on_fvg_kom, "FVG", color.teal, 0.2, 16)
+    f_zona(on_liquidity_sweep_kom, "Sweep", color.orange, 0.1, 17)
+    f_zona(on_breaker_kom, "Breaker", color.purple, 0.35, 18)
+    f_zona(on_mitigation_kom, "Mitigation", color.purple, 0.35, 19)
+    f_zona(on_premium_discount_kom, "Premium/Discount", color.gray, 0.5, 20)
+    f_zona(on_sr_kom, "SR", color.yellow, 0.2, 21)
+    f_zona(on_supply_demand_kom, "Supply/Demand", color.red, 0.5, 22)
+    f_zona(on_qm_kom, "QM", color.purple, 0.15, 23)
+    f_zona(on_va_kom, "VA", color.orange, 0.4, 24)
+    f_zona(on_ocl_kom, "OCL", color.blue, 0.05, 25)
+    f_zona(on_oc_kom, "OC", color.blue, 0.25, 26)
+    f_zona(on_classic_a_kom, "Classic A", color.red, 0.2, 27)
+    f_zona(on_classic_v_kom, "Classic V", color.teal, 0.2, 28)
+    f_zona(on_rbs_kom, "RBS", color.teal, 0.2, 29)
+    f_zona(on_sbr_kom, "SBR", color.red, 0.2, 30)
+    f_zona(on_snr_kom, "SNR", color.yellow, 0.2, 31)
+    f_zona(on_bpr_kom, "BPR", color.fuchsia, 0.25, 32)
+    f_zona(on_bisi_kom, "BISI", color.teal, 0.2, 33)
+    f_zona(on_sibi_kom, "SIBI", color.red, 0.2, 34)
+    f_zona(on_gap_snr_kom, "Gap SNR", color.yellow, 0.2, 35)
+    f_zona(on_doji_snr_kom, "Doji SNR", color.gray, 0.15, 36)
+    f_zona(on_mss_kom, "MSS", color.blue, 0.1, 37)
+    f_zona(on_displacement_kom, "Displacement", color.orange, 0.3, 38)
+    f_zona(on_eq_kom, "EQH/EQL", color.fuchsia, 0.08, 39)
+    f_zona(on_inducement_kom, "IDM", color.orange, 0.1, 40)
+    f_zona(on_protected_kom, "Protected", color.lime, 0.1, 41)
+    f_zona(on_bsl_ssl_kom, "BSL/SSL", color.orange, 0.08, 42)
+    f_zona(on_rejection_kom, "Rejection", color.purple, 0.3, 43)
+    f_zona(on_propulsion_kom, "Propulsion", color.teal, 0.3, 44)
+    f_zona(on_ifvg_kom, "IFVG", color.red, 0.2, 45)
+    f_zona(on_liquidity_void_kom, "Liquidity Void", color.gray, 0.4, 46)
+    f_zona(on_ote_kom, "OTE 62-79%", color.yellow, 0.4, 47)
+    f_zona(on_cisd_kom, "CISD", color.blue, 0.05, 48)
+    f_zona(on_heatmap_likuiditas_kom, "Heatmap Likuiditas", color.orange, 0.5, 49)
+    f_zona(on_volume_profile_kom, "VA POC approx", color.orange, 0.4, 50)
+    f_zona(on_footprint_kom, "Footprint approx vol", color.gray, 0.3, 51)
+    f_zona(on_tpo_kom, "TPO approx", color.gray, 0.4, 52)
+    f_zona(on_orderflow_delta_kom, "Delta approx vol", color.blue, 0.2, 53)
+    f_zona(on_cumulative_delta_kom, "Cum Delta approx", color.blue, 0.2, 54)
+    f_zona(on_harmonic_kom, "Harmonic approx", color.purple, 0.2, 55)
+    f_zona(on_elliott_kom, "Elliott approx", color.yellow, 0.1, 56)
+    f_zona(on_wyckoff_kom, "Wyckoff approx", color.gray, 0.3, 57)
+    f_zona(on_channel_kom, "Channel", color.gray, 0.6, 58)
+    f_zona(on_trendline_kom, "Trendline", color.yellow, 0.05, 59)
+    f_zona(on_mtf_bias_kom, "Bias HTF", color.blue, 0.1, 60)
     f_tanda(on_liquidity_sweep_kom, "Sweep", sweepSell, true, color.orange)
     f_tanda(on_liquidity_sweep_kom, "Sweep", sweepBuy, false, color.orange)
     f_tanda(on_displacement_kom, "Displacement", dispUp or dispDn, dispDn, color.orange)
@@ -273,8 +301,8 @@ if barstate.islast and on_va_kom
         if not na(high[i])
             rangeHigh := math.max(rangeHigh, high[i])
             rangeLow := math.min(rangeLow, low[i])
-    vah = pocPrice + (rangeHigh - rangeLow) * 0.35
-    val = pocPrice - (rangeHigh - rangeLow) * 0.35
+    vah = math.min(rangeHigh, pocPrice + (rangeHigh - rangeLow) * 0.35)
+    val = math.max(rangeLow, pocPrice - (rangeHigh - rangeLow) * 0.35)
     line.new(bar_index - vaLen, vah, bar_index + zonaKanan, vah, color=color.new(color.orange, 20), style=line.style_dashed)
     line.new(bar_index - vaLen, pocPrice, bar_index + zonaKanan, pocPrice, color=color.new(color.orange, 0), width=2)
     line.new(bar_index - vaLen, val, bar_index + zonaKanan, val, color=color.new(color.orange, 20), style=line.style_dashed)
@@ -298,6 +326,9 @@ if barstate.islast and (on_setup or on_setup_gambar) and not na(lastSH) and not 
                 zoneBot := low[i]
                 zoneName := "OB 50%"
                 break
+        if not na(zoneTop) and math.abs((zoneTop + zoneBot) / 2 - close) > math.max(atr * 14, close * 0.025)
+            zoneTop := na
+            zoneBot := na
         if na(zoneTop)
             zoneTop := buyMode ? lastSL + atr * 0.3 : lastSH + atr * 0.3
             zoneBot := buyMode ? lastSL - atr * 0.3 : lastSH - atr * 0.3
