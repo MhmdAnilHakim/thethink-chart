@@ -1901,13 +1901,31 @@ def ambil_candle_publik(instrumen, tf, limit=1000):
                       "H3": "60m", "H4": "60m", "H6": "1d", "H8": "1d",
                       "H12": "1d", "D1": "1d", "W1": "1wk",
                       "MN1": "1mo"}.get(tf, "5m")
+        # Yahoo menolak range=3mo untuk interval 5m/15m/30m
+        # (HTTP 422, terbukti 2026-12-20: M3/M5/M10/M15/M30 kosong);
+        # batas intraday Yahoo 60 hari. Bila rentang utama ditolak,
+        # coba rentang lebih kecil supaya chart tidak kosong.
         rentang_y = ("5d" if interval_y in ("1m", "2m") else
-                     "3mo" if interval_y in ("5m", "15m", "30m") else
+                     "60d" if interval_y in ("5m", "15m", "30m") else
                      "2y" if interval_y == "60m" else "10y")
-        data = _ambil_json_publik(
-            "https://query1.finance.yahoo.com/v8/finance/chart/" +
-            urllib.parse.quote(PUBLIK_YAHOO[instrumen], safe="") +
-            "?range=" + rentang_y + "&interval=" + interval_y)
+        data = None
+        galat_y = None
+        for rentang_coba in (rentang_y, "1mo", "5d"):
+            try:
+                data = _ambil_json_publik(
+                    "https://query1.finance.yahoo.com/v8/finance/chart/" +
+                    urllib.parse.quote(PUBLIK_YAHOO[instrumen],
+                                       safe="") +
+                    "?range=" + rentang_coba +
+                    "&interval=" + interval_y)
+                if (data.get("chart") or {}).get("result"):
+                    break
+                data = None
+            except Exception as e:
+                galat_y = e
+                data = None
+        if data is None:
+            raise galat_y or ValueError("candle Yahoo kosong")
         hasil_y = data["chart"]["result"][0]
         cap = hasil_y.get("timestamp") or []
         kutip = hasil_y["indicators"]["quote"][0]
