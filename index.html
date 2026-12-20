@@ -2127,7 +2127,10 @@ function dengarTick(){
         sinkronHargaAnalisis(t.bid);
       document.getElementById('harga').textContent=Number(t.bid).toLocaleString('en-US');
       document.getElementById('bidask').textContent='BID '+t.bid+' · ASK '+t.ask;
-      if(candles.length&&sumberCandle==='exness'){
+      // Candle terakhir bergerak mengikuti tick Exness apa pun
+      // sumber riwayatnya (Exness/publik cadangan): sebelumnya
+      // timeframe yang tampil dari cadangan publik membeku.
+      if(candles.length&&!tfLabel.startsWith('S')){
         let k=candles[candles.length-1];
         const langkah=TF_MS[tfLabel]||300000;
         const waktuTick=Date.now();
