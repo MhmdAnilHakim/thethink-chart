@@ -91,6 +91,27 @@ tt_msnr = input.bool(true, "The-Think: MSNR + singkatan + konsep", group="The-Th
 tt_execution = input.bool(true, "The-Think: Execution + Advanced Narrative", group="The-Think")
 
 atr = math.sum(high - low, 14) / 14
+// MAPPING 2026-12-20 12:08 WIB: label menumpuk di satu level
+// jauh dari harga. Hanya garis/zona dekat harga kini yang
+// digambar, label di garisnya sendiri, anti-tumpuk geser
+// vertikal menjauhi harga sampai tidak bertabrakan.
+jarakMaksMapping = math.max(atr * 6, math.abs(close) * 0.0025)
+var float[] labelTerpasangY = array.new_float()
+f_label_anti(x, y, teks, col, gaya) =>
+    if barstate.islast and not na(y)
+        float yy = y
+        langkah = math.max(atr * 0.55, math.abs(close) * 0.0004)
+        arahGeser = y >= close ? 1.0 : -1.0
+        for coba = 0 to 60
+            tabrakan = false
+            for k = 0 to array.size(labelTerpasangY) - 1
+                if math.abs(array.get(labelTerpasangY, k) - yy) < langkah * 0.92
+                    tabrakan := true
+            if not tabrakan
+                break
+            yy := yy + arahGeser * langkah
+        array.push(labelTerpasangY, yy)
+        label.new(x, yy, teks, style=gaya, color=color.new(col, 10), textcolor=color.white, size=size.tiny)
 ph = ta.pivothigh(high, swingLen, swingLen)
 pl = ta.pivotlow(low, swingLen, swingLen)
 var float lastSH = na
@@ -123,7 +144,7 @@ if not na(pl)
 // digambar supaya tidak melayang jauh dari harga.
 f_zona(on, teks, col, lebarAtr, geser) =>
     if barstate.islast and on
-        jarakMaks = math.max(atr * 14, close * 0.025)
+        jarakMaks = jarakMaksMapping
         if not na(lastSH) and lastSH - close <= jarakMaks and lastSH >= close - atr
             tembusAtas = false
             for i = 0 to math.min(bar_index - lastSHBar - 1, jendela)
@@ -133,7 +154,7 @@ f_zona(on, teks, col, lebarAtr, geser) =>
                 atas = math.max(lastSH, lastSHBodyTop + atr * lebarAtr * 0.25)
                 bawah = math.min(lastSHBodyBot, lastSH - atr * lebarAtr * 0.25)
                 box.new(lastSHBar, atas, bar_index + zonaKanan, bawah, border_color=color.new(col, 30), bgcolor=color.new(col, 92))
-                label.new(bar_index + zonaKanan - (geser % 6) * 4, atas + atr * 0.12 * (1 + math.floor(geser / 6) % 4), "[ " + teks + " ]", style=label.style_label_down, color=color.new(col, 20), textcolor=color.white, size=size.tiny)
+                f_label_anti(math.max(lastSHBar + 2, bar_index - 55), atas, "[ " + teks + " ]", col, label.style_label_right)
         if not na(lastSL) and close - lastSL <= jarakMaks and lastSL <= close + atr
             tembusBawah = false
             for i = 0 to math.min(bar_index - lastSLBar - 1, jendela)
@@ -143,11 +164,11 @@ f_zona(on, teks, col, lebarAtr, geser) =>
                 atasB = math.max(lastSLBodyTop, lastSL + atr * lebarAtr * 0.25)
                 bawahB = math.min(lastSL, lastSLBodyBot - atr * lebarAtr * 0.25)
                 box.new(lastSLBar, atasB, bar_index + zonaKanan, bawahB, border_color=color.new(col, 30), bgcolor=color.new(col, 92))
-                label.new(bar_index + zonaKanan - (geser % 6) * 4, bawahB - atr * 0.12 * (1 + math.floor(geser / 6) % 4), "[ " + teks + " ]", style=label.style_label_up, color=color.new(col, 20), textcolor=color.white, size=size.tiny)
+                f_label_anti(math.max(lastSLBar + 2, bar_index - 55), bawahB, "[ " + teks + " ]", col, label.style_label_right)
 f_level(on, teks, harga, col) =>
-    if barstate.islast and on and not na(harga)
+    if barstate.islast and on and not na(harga) and math.abs(harga - close) <= jarakMaksMapping
         line.new(bar_index - 50, harga, bar_index + 24, harga, color=color.new(col, 20))
-        label.new(bar_index - 48, harga, "[ " + teks + " ]", style=label.style_label_right, color=color.new(col, 10), textcolor=color.white, size=size.tiny)
+        f_label_anti(bar_index - 48, harga, "[ " + teks + " ]", col, label.style_label_right)
 f_tanda(on, teks, syarat, atas, col) =>
     if dalamJendela and bar_index > last_bar_index - 100 and on and syarat
         label.new(bar_index, atas ? high : low, "[ " + teks + " ]", style=atas ? label.style_label_down : label.style_label_up, color=color.new(col, 10), textcolor=color.white, size=size.tiny)
@@ -164,13 +185,14 @@ f_tembus_bawah(mulaiBar, harga) =>
     n = math.max(1, math.min(bar_index - mulaiBar + 1, jendela))
     ta.lowest(close, n) < harga
 f_garis_tt(on, teks, dariBar, harga, col) =>
-    if barstate.islast and on and not na(harga) and not na(dariBar)
+    if barstate.islast and on and not na(harga) and not na(dariBar) and math.abs(harga - close) <= jarakMaksMapping
         line.new(dariBar, harga, bar_index + zonaKanan, harga, color=color.new(col, 15))
-        label.new(dariBar + 2, harga, "[ " + teks + " ]", style=label.style_label_right, color=color.new(col, 10), textcolor=color.white, size=size.tiny)
+        f_label_anti(math.max(dariBar + 2, bar_index - 55), harga, "[ " + teks + " ]", col, label.style_label_right)
 f_zona_tt(on, teks, dariBar, atas, bawah, col) =>
-    if barstate.islast and on and not na(atas) and not na(bawah) and not na(dariBar)
+    jarakZona = close > atas ? close - atas : close < bawah ? bawah - close : 0.0
+    if barstate.islast and on and not na(atas) and not na(bawah) and not na(dariBar) and jarakZona <= jarakMaksMapping
         box.new(dariBar, atas, bar_index + zonaKanan, bawah, border_color=color.new(col, 35), bgcolor=color.new(col, 92))
-        label.new(dariBar + 2, atas, "[ " + teks + " ]", style=label.style_label_right, color=color.new(col, 10), textcolor=color.white, size=size.tiny)
+        f_label_anti(math.max(dariBar + 2, bar_index - 55), atas, "[ " + teks + " ]", col, label.style_label_right)
 var float[] shHarga = array.new_float()
 var int[] shBar = array.new_int()
 var float[] slHarga = array.new_float()
@@ -322,10 +344,10 @@ if dalamJendela
     f_tanda(on_session, "Killzone WIB", killzone and not killzone[1], true, color.fuchsia)
 
 if barstate.islast and on_narrative
-    label.new(bar_index + 24, close, biasBuy ? "[ NARRATIVE EXTERNAL TO INTERNAL ]" : "[ NARRATIVE EXTERNAL TO INTERNAL ]", style=label.style_label_left, color=color.purple, textcolor=color.white, size=size.tiny)
+    f_label_anti(bar_index + 24, close, "[ NARRATIVE EXTERNAL TO INTERNAL ]", color.purple, label.style_label_left)
 if barstate.islast and on_konfluensi
     skorKonf = (biasBuy ? 2 : -2) + (sweptBuy ? 2 : sweptSell ? -2 : 0) + (confirmBuy ? 2 : confirmSell ? -2 : 0) + (bullFVG ? 1 : bearFVG ? -1 : 0) + (dispUp ? 1 : dispDn ? -1 : 0)
-    label.new(bar_index + 24, close, "[ KONFLUENSI " + str.tostring(skorKonf) + (skorKonf > 0 ? " condong BUY ]" : skorKonf < 0 ? " condong SELL ]" : " netral ]"), style=label.style_label_left, color=color.fuchsia, textcolor=color.white, size=size.tiny)
+    f_label_anti(bar_index + 24, close, "[ KONFLUENSI " + str.tostring(skorKonf) + (skorKonf > 0 ? " condong BUY ]" : skorKonf < 0 ? " condong SELL ]" : " netral ]"), color.fuchsia, label.style_label_left)
 
 // ===== ALCHEMIST lengkap + VA, hanya candle terakhir =====
 if barstate.islast and on_va_kom
@@ -342,10 +364,13 @@ if barstate.islast and on_va_kom
             rangeLow := math.min(rangeLow, low[i])
     vah = math.min(rangeHigh, pocPrice + (rangeHigh - rangeLow) * 0.35)
     val = math.max(rangeLow, pocPrice - (rangeHigh - rangeLow) * 0.35)
-    line.new(bar_index - vaLen, vah, bar_index + zonaKanan, vah, color=color.new(color.orange, 20), style=line.style_dashed)
-    line.new(bar_index - vaLen, pocPrice, bar_index + zonaKanan, pocPrice, color=color.new(color.orange, 0), width=2)
-    line.new(bar_index - vaLen, val, bar_index + zonaKanan, val, color=color.new(color.orange, 20), style=line.style_dashed)
-    label.new(bar_index + zonaKanan, pocPrice, "[ POC ]", style=label.style_label_left, color=color.new(color.orange, 10), textcolor=color.white, size=size.tiny)
+    if math.abs(vah - close) <= jarakMaksMapping
+        line.new(bar_index - vaLen, vah, bar_index + zonaKanan, vah, color=color.new(color.orange, 20), style=line.style_dashed)
+    if math.abs(pocPrice - close) <= jarakMaksMapping
+        line.new(bar_index - vaLen, pocPrice, bar_index + zonaKanan, pocPrice, color=color.new(color.orange, 0), width=2)
+        f_label_anti(bar_index + zonaKanan, pocPrice, "[ POC ]", color.orange, label.style_label_left)
+    if math.abs(val - close) <= jarakMaksMapping
+        line.new(bar_index - vaLen, val, bar_index + zonaKanan, val, color=color.new(color.orange, 20), style=line.style_dashed)
 if barstate.islast and (on_setup or on_alchemist) and not na(lastSH) and not na(lastSL)
     biasSell = htfClose < htfOpen
     buyMode = arahInput == "Beli saja" ? true : arahInput == "Jual saja" ? false : biasBuy
@@ -365,7 +390,7 @@ if barstate.islast and (on_setup or on_alchemist) and not na(lastSH) and not na(
                 zoneBot := low[i]
                 zoneName := "OB 50% / CE"
                 break
-        if not na(zoneTop) and math.abs((zoneTop + zoneBot) / 2 - close) > math.max(atr * 14, close * 0.025)
+        if not na(zoneTop) and math.abs((zoneTop + zoneBot) / 2 - close) > jarakMaksMapping
             zoneTop := na
             zoneBot := na
         if na(zoneTop)
@@ -398,18 +423,18 @@ if barstate.islast and (on_setup or on_alchemist) and not na(lastSH) and not na(
         line.new(x1, tp2, x2, tp2, color=color.new(color.teal, 10), style=line.style_dotted)
         line.new(bar_index, entry, x2, tp2, color=color.new(color.gray, 20), style=line.style_dashed)
         if tampilLabel
-            label.new(x1, entry, "1 Bias HTF " + (buyMode ? "naik" : "turun"), style=label.style_label_right, color=colDir, textcolor=color.white, size=size.tiny)
-            label.new(x2, nz(targetLiq, tp2), "2 Tarikan " + str.tostring(nz(targetLiq, tp2), format.mintick), style=label.style_label_left, color=colDir, textcolor=color.white, size=size.tiny)
-            label.new(x1, zoneTop, "3 " + zoneName + " / POI / AOI", style=label.style_label_right, color=color.new(color.yellow, 10), textcolor=color.black, size=size.tiny)
+            f_label_anti(x1, entry, "1 Bias HTF " + (buyMode ? "naik" : "turun"), colDir, label.style_label_right)
+            f_label_anti(x2, nz(targetLiq, tp2), "2 Tarikan " + str.tostring(nz(targetLiq, tp2), format.mintick), colDir, label.style_label_left)
+            f_label_anti(x1, zoneTop, "3 " + zoneName + " / POI / AOI", color.yellow, label.style_label_right)
             label.new(bar_index, buyMode ? low : high, swept ? "4 Sweep SWEPT" : "4 Sweep belum", style=buyMode ? label.style_label_up : label.style_label_down, color=color.new(color.orange, 10), textcolor=color.white, size=size.tiny)
             label.new(bar_index, close, confirmed ? "5 Konfirmasi" : "5 Konfirmasi belum", style=label.style_label_left, color=color.new(color.purple, 10), textcolor=color.white, size=size.tiny)
-            label.new(x1, entry, "6 Entry retest " + dirTxt + " skor " + str.tostring(score) + "/8", style=label.style_label_right, color=colDir, textcolor=color.white, size=size.tiny)
-            label.new(x2, entry, "Entry " + str.tostring(entry, format.mintick), style=label.style_label_left, color=color.blue, textcolor=color.white, size=size.tiny)
-            label.new(x2, sl, "SL " + str.tostring(sl, format.mintick), style=label.style_label_left, color=color.red, textcolor=color.white, size=size.tiny)
-            label.new(x2, tp1, "TP1 " + str.tostring(tp1, format.mintick), style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.tiny)
-            label.new(x2, tp2, "TP2 " + str.tostring(tp2, format.mintick), style=label.style_label_left, color=color.teal, textcolor=color.white, size=size.tiny)
+            f_label_anti(x1, entry, "6 Entry retest " + dirTxt + " skor " + str.tostring(score) + "/8", colDir, label.style_label_right)
+            f_label_anti(x2, entry, "Entry " + str.tostring(entry, format.mintick), color.blue, label.style_label_left)
+            f_label_anti(x2, sl, "SL " + str.tostring(sl, format.mintick), color.red, label.style_label_left)
+            f_label_anti(x2, tp1, "TP1 " + str.tostring(tp1, format.mintick), color.teal, label.style_label_left)
+            f_label_anti(x2, tp2, "TP2 " + str.tostring(tp2, format.mintick), color.teal, label.style_label_left)
         if tampilPanel
-            label.new(x1, entry, "[ ALCHEMIST " + dirTxt + " " + str.tostring(score) + "/8 ]", style=label.style_label_right, color=colDir, textcolor=color.white, size=size.tiny)
+            f_label_anti(x1, entry, "[ ALCHEMIST " + dirTxt + " " + str.tostring(score) + "/8 ]", colDir, label.style_label_right)
 // ===== The-Think MAPPING, hanya candle terakhir =====
 // Bukan panel daftar: garis/zona tiap komponen (QM, OCL, POI,
 // AOI, OB, FVG, VA, SNR, RBS, SBR, DBR, RBD, DBD, IDM, BOS,
@@ -604,8 +629,9 @@ if barstate.islast and on_thethink and not na(lastSH) and not na(lastSL)
             f_zona_tt(true, "QM", lastSLBar, lastSL + atr * 0.15, lastSL - atr * 0.15, color.purple)
         if sweepSell or sweepBuy
             label.new(bar_index, sweepSell ? high : low, "[ LIQUIDITY SWEEP ]", style=sweepSell ? label.style_label_down : label.style_label_up, color=color.orange, textcolor=color.white, size=size.tiny)
-        box.new(math.min(nz(hiFreshBar, bar_index - 50), nz(loFreshBar, bar_index - 50)), nz(hiFresh, lastSH), bar_index + zonaKanan, nz(loFresh, lastSL), border_color=color.new(color.gray, 60), bgcolor=color.new(color.gray, 96))
-        label.new(bar_index - 48, ttMid, "[ DEALING RANGE ]", style=label.style_label_right, color=color.gray, textcolor=color.white, size=size.tiny)
+        if math.abs(ttMid - close) <= jarakMaksMapping
+            box.new(math.min(nz(hiFreshBar, bar_index - 50), nz(loFreshBar, bar_index - 50)), nz(hiFresh, lastSH), bar_index + zonaKanan, nz(loFresh, lastSL), border_color=color.new(color.gray, 60), bgcolor=color.new(color.gray, 96))
+            f_label_anti(bar_index - 48, ttMid, "[ DEALING RANGE ]", color.gray, label.style_label_right)
     if tt_session
         f_garis_tt(true, "PDH", bar_index - 50, pdh, color.yellow)
         f_garis_tt(true, "PDL", bar_index - 50, pdl, color.yellow)
@@ -618,10 +644,12 @@ if barstate.islast and on_thethink and not na(lastSH) and not na(lastSL)
         f_garis_tt(true, "ROUND NUMBER", bar_index - 50, ttRound, color.purple)
         f_garis_tt(true, "QUARTER LEVEL", bar_index - 50, ttQuarter, color.purple)
         f_garis_tt(true, "EQUILIBRIUM", bar_index - 50, ttMid, color.yellow)
-        box.new(bar_index - 50, nz(hiFresh, lastSH), bar_index + zonaKanan, ttMid, border_color=color.new(color.red, 75), bgcolor=color.new(color.red, 95))
-        label.new(bar_index - 48, (nz(hiFresh, lastSH) + ttMid) / 2, "[ PREMIUM ]", style=label.style_label_right, color=color.red, textcolor=color.white, size=size.tiny)
-        box.new(bar_index - 50, ttMid, bar_index + zonaKanan, nz(loFresh, lastSL), border_color=color.new(color.teal, 75), bgcolor=color.new(color.teal, 95))
-        label.new(bar_index - 48, (ttMid + nz(loFresh, lastSL)) / 2, "[ DISCOUNT ]", style=label.style_label_right, color=color.teal, textcolor=color.white, size=size.tiny)
+        if math.abs((nz(hiFresh, lastSH) + ttMid) / 2 - close) <= jarakMaksMapping
+            box.new(bar_index - 50, nz(hiFresh, lastSH), bar_index + zonaKanan, ttMid, border_color=color.new(color.red, 75), bgcolor=color.new(color.red, 95))
+            f_label_anti(bar_index - 48, (nz(hiFresh, lastSH) + ttMid) / 2, "[ PREMIUM ]", color.red, label.style_label_right)
+        if math.abs((ttMid + nz(loFresh, lastSL)) / 2 - close) <= jarakMaksMapping
+            box.new(bar_index - 50, ttMid, bar_index + zonaKanan, nz(loFresh, lastSL), border_color=color.new(color.teal, 75), bgcolor=color.new(color.teal, 95))
+            f_label_anti(bar_index - 48, (ttMid + nz(loFresh, lastSL)) / 2, "[ DISCOUNT ]", color.teal, label.style_label_right)
     if tt_msnr
         f_garis_tt(true, "OCL", oclBar, oclOpen, color.blue)
         f_garis_tt(true, "OCL", oclBar, oclClose, color.blue)
@@ -640,12 +668,12 @@ if barstate.islast and on_thethink and not na(lastSH) and not na(lastSL)
             a2 = 2 * math.pi * (k + 1) / 36
             line.new(math.round(cxBar + rxBar * math.cos(a1)), ttMid + ryHarga * math.sin(a1), math.round(cxBar + rxBar * math.cos(a2)), ttMid + ryHarga * math.sin(a2), color=color.new(color.gray, 35))
             line.new(math.round(cxBar + rxBar * 0.618 * math.cos(a1)), ttMid + ryHarga * 0.618 * math.sin(a1), math.round(cxBar + rxBar * 0.618 * math.cos(a2)), ttMid + ryHarga * 0.618 * math.sin(a2), color=color.new(color.red, 45))
-        label.new(math.round(cxBar), ttMid + ryHarga, "[ FIBONACCI CIRCLE ]", style=label.style_label_down, color=color.gray, textcolor=color.white, size=size.tiny)
+        f_label_anti(math.round(cxBar), ttMid + ryHarga, "[ FIBONACCI CIRCLE ]", color.gray, label.style_label_down)
         // Quarter vertikal + cycle area
         iAwalTT = math.min(nz(hiFreshBar, bar_index - 100), nz(loFreshBar, bar_index - 100))
         for q = 1 to 3
             iq = math.round(iAwalTT + (bar_index - iAwalTT) * q / 4)
             line.new(iq, nz(hiFresh, lastSH), iq, nz(loFresh, lastSL), color=color.new(color.gray, 55), style=line.style_dashed)
-            label.new(iq, nz(hiFresh, lastSH), "[ Q" + str.tostring(q) + " ]", style=label.style_label_down, color=color.gray, textcolor=color.white, size=size.tiny)
+            f_label_anti(iq, nz(hiFresh, lastSH), "[ Q" + str.tostring(q) + " ]", color.gray, label.style_label_down)
         f_zona_tt(true, biasBuy ? "CYCLE BUY AREA" : "CYCLE SELL AREA", bar_index - 40, obAtas, obBawah, biasBuy ? color.teal : color.red)
         f_zona_tt(true, "ACCUMULATION", bar_index - 60, ttMid + atr, ttMid - atr, color.gray)
