@@ -4572,6 +4572,21 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
   }
   const labelAntri=[];
   const skalaTerpasangY=[];
+  // MAPPING 2026-12-20 12:08 WIB: label menumpuk di satu level
+  // jauh dari harga. Hanya garis/zona/label dekat harga kini
+  // (maks 6xATR atau 0,25% harga) yang digambar; label tetap
+  // di garis/zonanya, anti-tumpuk geser vertikal di bawah.
+  // Skala Entry/SL/TP dan penanda sweep tidak disaring.
+  const hargaKiniMap=candles.length?candles[candles.length-1].c:0;
+  const atrMap=candles.length?candles.slice(-14)
+    .reduce((a,c)=>a+(c.h-c.l),0)/Math.min(14,candles.length):0;
+  const jarakMaksMap=Math.max(atrMap*6,Math.abs(hargaKiniMap)*0.0025);
+  const dekatHarga=(atas,bawah)=>{
+    if(!hargaKiniMap||!isFinite(atas))return true;
+    const b=isFinite(bawah)?bawah:atas;
+    const jarak=hargaKiniMap>atas?hargaKiniMap-atas:
+      hargaKiniMap<b?b-hargaKiniMap:0;
+    return jarak<=jarakMaksMap;};
   // Gaya MAPPING (contoh THETHINK 2026-12-20 11:55 WIB):
   // semua indikator label kurung kecil di garis/zonanya,
   // bukan panel daftar.
@@ -4600,7 +4615,8 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
     if(b.jenis==='lingkaran'){
       // Lingkaran Fibonacci mapping: elips tipis mengelilingi
       // dealing range, label kurung kecil di puncaknya.
-      if(b.i2<iAwal||b.i1>iAkhir)continue;
+      if(b.i2<iAwal||b.i1>iAkhir||
+          !dekatHarga((b.atas+b.bawah)/2))continue;
       const cx=(X(b.i1)+X(b.i2))/2,cy=(Y(b.atas)+Y(b.bawah))/2;
       const rx=Math.max(8,Math.abs(X(b.i2)-X(b.i1))/2);
       const ry=Math.max(8,Math.abs(Y(b.bawah)-Y(b.atas))/2);
@@ -4621,6 +4637,9 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
     }
     if(b.jenis==='zona'){
       if(b.i2<iAwal||b.i1>iAkhir)continue;
+      if(!/Entry|SL|TP|Setup|ALCHEMIST/i.test(b.teks||'')&&
+          !dekatHarga(Math.max(b.atas,b.bawah),
+            Math.min(b.atas,b.bawah)))continue;
       const x1=X(b.i1),x2=X(Math.min(b.i2,iAkhir+8));
       const y1=Y(b.atas),y2=Y(b.bawah);
       const kiri=Math.max(0,x1),kanan=Math.min(x2,plotW);
@@ -4649,6 +4668,8 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
     }
     if(b.jenis==='garis'){
       if(fase!=='label'||b.i2<iAwal||b.i1>iAkhir)continue;
+      if(!/Entry|SL|TP|Setup|ALCHEMIST/i.test(b.teks||'')&&
+          !dekatHarga(b.p1))continue;
       ctx.strokeStyle=b.warna;
       ctx.lineWidth=Math.min(s.tebal||1.2,1.4);
       ctx.setLineDash(b.titik?[2,4]:b.putus?[6,5]:[]);
@@ -4662,6 +4683,8 @@ function gambarIndikator(ctx,X,Y,iAwal,iAkhir,plotW,plotH,fase){
     }
     if(b.jenis==='label'){
       if(fase!=='label'||b.i<iAwal||b.i>iAkhir)continue;
+      if(!/Entry|SL|TP|Setup|ALCHEMIST|Sweep|Konfirmasi|Bias|Tarikan/i
+          .test(b.teks||'')&&!dekatHarga(b.p))continue;
       antre(b.teks,X(b.i)-ctx.measureText(b.teks).width/2,
         Y(b.p)+(b.atas?-7:16),b.warna,ukuran);
       continue;
