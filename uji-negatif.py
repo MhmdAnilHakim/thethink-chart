@@ -1944,6 +1944,12 @@ def main():
               and '"3mo" if interval_y' not in isi_server
               and 'for rentang_coba in (rentang_y, "1mo", "5d")'
               in isi_server)
+        catat("candle terakhir bergerak mengikuti tick apa pun "
+              "sumber riwayatnya (cadangan publik tidak membeku)",
+              "if(candles.length&&!tfLabel.startsWith('S')){"
+              in isi_index
+              and "candles.length&&sumberCandle==='exness'"
+              not in isi_index)
         catat("keluar mencabut sesi (saya 401, utama kembali halaman masuk)",
               kode == 200 and kode_saya == 401
               and "Sudah punya akun" in isi_utama)
