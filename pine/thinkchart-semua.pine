@@ -104,8 +104,8 @@ f_label_anti(x, y, teks, col, gaya) =>
         arahGeser = y >= close ? 1.0 : -1.0
         for coba = 0 to 60
             tabrakan = false
-            for k = 0 to array.size(labelTerpasangY) - 1
-                if math.abs(array.get(labelTerpasangY, k) - yy) < langkah * 0.92
+            for terpasangY in labelTerpasangY
+                if math.abs(terpasangY - yy) < langkah * 0.92
                     tabrakan := true
             if not tabrakan
                 break
