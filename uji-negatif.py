@@ -443,12 +443,12 @@ def main():
               and "'W1','1Mgg'" not in isi
               and "'MN1','1Bln'" not in isi)
         catat("kepadatan chart: legenda chip lipat satu baris + "
-              "jendela awal portrait + catatan di atas tombol zoom",
+              "jendela awal portrait + mapping tanpa panel",
               all(x in isi for x in (
                   "legendaLipat", "toggleLegendaLipat()",
                   "▸ Indikator (", "lebarAwal()",
-                  "innerWidth<760?40:90", "plotH-118",
-                  "di atas\n      // tombol Analisis")))
+                  "innerWidth<760?40:90", "plotH-104",
+                  "MAPPING: panel daftar tidak digambar")))
         # Bilah atas portrait tidak terpotong (tangkapan layar
         # THETHINK 13:32 WIB: "Ta" + menu lipat tidak terlihat).
         # Uji nyata dari CSS: label diringkas ikon, tidak ada
@@ -1415,17 +1415,9 @@ def main():
                   "daftarIndBaru('advdec'",
                   "belum tersedia: butuh seri",
                   "tidak dipalsukan")))
-        catat("indikator komunitas konsep umum nama sendiri",
+        catat("komunitas dihapus, komponen khas tetap kategori "
+              "Komponen (QM/OCL/VA/SNR/dll)",
               all(x in isi_index for x in (
-                  "daftarKom('kom-smc'", "daftarKom('kom-ob'",
-                  "daftarKom('kom-likuiditas'",
-                  "daftarKom('kom-tren'",
-                  "daftarKom('kom-smc-volume'",
-                  "daftarKom('kom-chartprime'",
-                  "daftarKom('kom-zeiierman'",
-                  "daftarKom('kom-quantalgo'",
-                  "daftarKom('smart-money-kom'",
-                  "daftarKom('ict-kom'", "daftarKom('msnr-kom'",
                   "daftarKom('volume-profile-kom'",
                   "daftarKom('market-structure-kom'",
                   "daftarKom('fvg-kom'",
@@ -1433,26 +1425,18 @@ def main():
                   "daftarKom('breaker-kom'",
                   "daftarKom('mitigation-kom'",
                   "daftarKom('premium-discount-kom'",
-                  "daftarKom('killzone-kom'",
-                  "daftarKom('session-kom'", "daftarKom('sr-kom'",
-                  "daftarKom('trendline-kom'",
-                  "daftarKom('channel-kom'",
-                  "daftarKom('harmonic-kom'",
-                  "daftarKom('elliott-kom'",
-                  "daftarKom('wyckoff-kom'",
-                  "daftarKom('orderflow-delta-kom'",
-                  "daftarKom('cumulative-delta-kom'",
-                  "daftarKom('footprint-kom'",
-                  "daftarKom('tpo-kom'",
-                  "daftarKom('heatmap-likuiditas-kom'",
-                  "daftarKom('divergence-kom'",
-                  "daftarKom('mtf-bias-kom'",
                   "daftarKom('supply-demand-kom'",
                   "daftarKom('qm-kom'", "daftarKom('cisd-kom'",
                   "daftarIndBaru('poi'", "daftarIndBaru('aoi'",
-                  "bukan produk pembuat aslinya",
-                  "diklaim sama persis",
-                  "KATEGORI_INDIKATOR.splice(2,0,'Komunitas')")))
+                  "KATEGORI_INDIKATOR.splice(2,0,'Komponen')"))
+              and all(x not in isi_index for x in (
+                  "daftarKom('kom-smc'", "daftarKom('kom-ob'",
+                  "daftarKom('kom-tren'",
+                  "daftarKom('smart-money-kom'",
+                  "daftarKom('ict-kom'", "daftarKom('msnr-kom'",
+                  "daftarKom('harmonic-kom'",
+                  "daftarKom('divergence-kom'",
+                  "'Komunitas',desk")))
         catat("kalender server + candle cepat + tick basi + analisis live",
               all(x in isi_index for x in (
                   "fetch('/api/kalender')",
@@ -1907,14 +1891,13 @@ def main():
                   "analisis saja, bukan perintah entry")))
         catat("ALC Gambar kompleks 09:38: zona lebar +24, skala "
               "otomatis memuat setup, label tahap berlevel tersebar, "
-              "panel rincian di atas Analisis, Setup lama sepakat",
+              "mapping tanpa panel, Setup lama sepakat",
               all(x in isi_index for x in (
                   "const iAkhirZona=akhir+24;",
                   "Skala otomatis memuat level setup",
                   "jendela={lebar:Math.max(lebarAwal(),55),kanan:-16}",
                   "b.jenis==='rincian'",
-                  "yBawahCat=plotH-118",
-                  "Cadangan area tombol Analisis",
+                  "MAPPING: panel daftar tidak digambar",
                   "jenisKonfluensi",
                   "dataAlc:{arah:arah,valid:valid",
                   "alcSepakat",
@@ -1984,6 +1967,24 @@ def main():
                   "'kon_weak_low','Weak Low','MSNR konsep'",
                   "SMT (perlu simbol pembanding)",
                   "KATEGORI_INDIKATOR.splice(2,0,'The-Think')")))
+        catat("semua indikator gaya MAPPING: label kurung kecil "
+              "di garis/zona, lingkaran Fibonacci, quarter/cycle, "
+              "tanpa panel rincian, tertembus badan hilang cari baru",
+              all(x in isi_index for x in (
+                  "Gaya MAPPING (contoh THETHINK",
+                  "t='[ '+t.toUpperCase()+' ]'",
+                  "b.jenis==='lingkaran'",
+                  "ctx.ellipse(cx,cy,rx,ry",
+                  "'map_fib_circle','Fibonacci Circle','Mapping'",
+                  "'map_quarter','Quarter Area','Mapping'",
+                  "'map_cycle','Cycle Area','Mapping'",
+                  "'abbr_aoi','AOI','MSNR singkatan'",
+                  "'va_poc','POC','Value Area'",
+                  "const hiFresh=hi.slice().reverse().find",
+                  "const loFresh=lo.slice().reverse().find",
+                  "QM Quasimodo: bahu kiri",
+                  "MAPPING: tanpa panel daftar",
+                  "detailLabel:0,konfirmasiGabungan:0")))
         isi_server = (Path(__file__).parent /
                       "server-exness.py").read_text()
         catat("server berita RSS publik cache 15 detik + cek versi",
