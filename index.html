@@ -1470,7 +1470,8 @@ function segarkanTeksAlamatMasuk(){
  const el=document.getElementById('masuk-alamat-server');
  if(el)el.textContent='Server HP: '+statusAlamatServer+
   (alamatServer?' ('+alamatServer+')':'')+
-  '. Tidak perlu mengisi alamat apa pun.';}
+  '. Tidak perlu mengisi alamat apa pun.';
+ if(typeof segarkanKartuProfil==='function')segarkanKartuProfil();}
 function pastikanAlamatServer(){
  if(!janjiAlamatServer)
   janjiAlamatServer=temukanAlamatServerOtomatis()
@@ -2247,7 +2248,9 @@ function htmlStripKunci(){
     escHtml(kunciSaya.nomor_akun_tersamar)+')':'')+
    ' dan tersambung otomatis — tidak perlu menghubungkan lagi '+
    'sesudah login. Status: '+escHtml(kunciSaya.status||'menyambung')+
-   '.</div>';
+   '. Untuk ganti akun Exness, putuskan dulu sambungan ini.'+
+   '<button class="chip-daftar" onclick="putuskanKunci()">'+
+   'Putuskan / Ganti akun Exness</button></div>';
  if(kunciSaya)
   return '<div class="strip-kunci" id="strip-kunci">🔑 Kunci Exness '+
    'belum terhubung di akun halaman <b>'+escHtml(indPengguna)+
@@ -2260,7 +2263,51 @@ function htmlStripKunci(){
   'kunci Exness tersimpan…</div>';}
 function segarkanStripKunci(){
  const el=document.getElementById('strip-kunci');
- if(el)el.outerHTML=htmlStripKunci();}
+ if(el)el.outerHTML=htmlStripKunci();
+ segarkanKartuProfil();}
+function htmlKartuSambunganProfil(){
+ let ex;
+ if(kunciSaya&&kunciSaya.terhubung)
+  ex='✅ Kunci Exness tersimpan terenkripsi di akun <b>'+
+   escHtml(indPengguna)+'</b>'+
+   (kunciSaya.nomor_akun_tersamar?' ('+
+    escHtml(kunciSaya.nomor_akun_tersamar)+')':'')+
+   ' dan tersambung otomatis — tidak perlu menghubungkan lagi '+
+   'sesudah login. Status: '+escHtml(kunciSaya.status||'menyambung')+
+   '. Untuk ganti akun Exness, putuskan dulu sambungan ini.'+
+   '<br><button class="chip-daftar" onclick="putuskanKunci()">'+
+   'Putuskan / Ganti akun Exness</button>';
+ else if(kunciSaya)
+  ex='🔑 Kunci Exness belum terhubung di akun halaman <b>'+
+   escHtml(indPengguna)+'</b> ini. Kunci tersimpan per akun '+
+   'halaman: bila pernah menghubungkan dengan nama akun lain, '+
+   'masuk dengan nama itu dan kuncinya langsung tersambung sendiri.'+
+   '<br><button class="chip-daftar" onclick="bukaFormKunci()">'+
+   'Hubungkan kunci</button>';
+ else ex='🔑 Memeriksa kunci Exness tersimpan…';
+ const manual=diGitHubPages()?
+  '<span class="sub">Alamat server ditemukan otomatis, tidak perlu '+
+  'diisi. Kolom ini hanya cadangan manual. Kunci Exness tidak '+
+  'disimpan di GitHub.</span>'+
+  '<input id="input-alamat-server" style="flex:1;min-width:0;'+
+  'width:100%;background:#131722;color:#d1d4dc;'+
+  'border:1px solid #363c4e;border-radius:6px;padding:8px" '+
+  'placeholder="Cadangan manual (boleh kosong)" value="'+
+  escHtml(alamatManual?alamatServer:'')+'">'+
+  '<button class="chip-daftar" onclick="terapkanAlamatServer()">'+
+  'Simpan cadangan</button>'+
+  '<button class="chip-daftar" onclick="pakaiAlamatOtomatis()">'+
+  'Pakai otomatis</button>':
+  '<p class="sub">Halaman ini dibuka langsung dari server HP.</p>';
+ return '<div class="kartu-profil" id="kartu-sambungan-profil">'+
+  '<b style="font-size:18px">Sambungan</b>'+
+  '<p class="sub">🌐 Server HP: <b>'+escHtml(statusAlamatServer)+
+  '</b>'+(alamatServer&&diGitHubPages()?
+   ' ('+escHtml(alamatServer)+')':'')+'</p>'+manual+
+  '<p class="sub">'+ex+'</p></div>';}
+function segarkanKartuProfil(){
+ const el=document.getElementById('kartu-sambungan-profil');
+ if(el)el.outerHTML=htmlKartuSambunganProfil();}
 function bukaFormKunci(){
  bukaTabBawah('chart');bukaPanel('watchlist');
  const k=document.getElementById('kartu-kunci');
@@ -2321,8 +2368,10 @@ async function putuskanKunci(){
     tampilFormKunci(d.pesan+' Masukkan kunci baru untuk menyambung lagi.');
     muatRiwayat();
   }else{
-    document.getElementById('status-kunci').textContent=
-      d.galat||('Gagal memutuskan ('+r.status+'), coba lagi.');
+    const pesanGagal=d.galat||
+      ('Gagal memutuskan ('+r.status+'), coba lagi.');
+    document.getElementById('status-kunci').textContent=pesanGagal;
+    tampilStatus(pesanGagal);
   }
 }
 async function sambungExness(){
@@ -7741,6 +7790,7 @@ function renderHalamanTab(tab){
    '<p class="sub">Uji tertutup lokal. Paket berbayar belum dibuka; '+
    'tidak ada tagihan dari halaman ini.</p>'+
    '<b>Mulailah hari ini ›</b></div>'+
+   htmlKartuSambunganProfil()+
    '<div class="kartu-profil">'+
    '<button class="baris-profil-menu" onclick="profilMenu(\'kotak\')">'+
    '✉ Kotak masuk<span class="panah">›</span></button>'+
@@ -10408,6 +10458,7 @@ renderHalamanTab=function(tab){
  const terakhir=kartu[kartu.length-1];
  if(terakhir)terakhir.insertAdjacentHTML(
   'beforebegin',isiPengaturanProfil());
+ if(typeof periksaStatusKunci==='function')periksaStatusKunci();
 };
 profilMenu=function(aksi){
  const wadah=document.getElementById('isi-profil-aksi');
@@ -10865,7 +10916,9 @@ function htmlDaftarPantau(){
   '<button class="ikon-kepala" title="Pengaturan kolom" '+
   'aria-label="Pengaturan kolom" onclick="gambarMenuKolomPantau();'+
   'toggleMenu(\'menu-kolom-pantau\',this)">⋯</button></div>'+
-  htmlAlamatServer()+htmlStripKunci()+
+  '<p class="sub">Status sambungan Exness dan server HP ada di '+
+  'tab Profil.</p><button class="chip-daftar" '+
+  'onclick="bukaTabBawah(\'profil\')">Buka Profil</button>'+
   '<p class="sub" id="status-simpan-pantau" role="status">'+
   escHtml(statusSimpanTeks||'· penyimpanan server: menunggu masuk')+
   '</p><button class="alat" onclick="kirimSimpanServer()">'+
